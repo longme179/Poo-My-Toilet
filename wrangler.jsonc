@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "poo-my-toilet",
+  "name": "poomytoilet",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-12-21",
   "compatibility_flags": ["nodejs_compat"],
@@ -24,8 +24,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "poo-my-toilet-db",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_name": "poomytoilet-db",
+      "database_id": "759469fc-63f0-4364-98b5-b71e1fb3a0fd"
     }
   ]
 }
