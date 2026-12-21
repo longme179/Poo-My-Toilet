@@ -1,0 +1,155 @@
+import { useCallback, useEffect, useState } from "react";
+import type { BackdropType } from "@shared/catalog";
+import { LanguageSheet } from "./components/LanguageSheet";
+import { Toast } from "./components/Toast";
+import { NeoButton, NeoMarquee } from "./components/ui/NeoPrimitives";
+import { I18nProvider, useI18n } from "./i18n/useI18n";
+import { loadSfxEnabled, saveSfxEnabled } from "./lib/sound";
+import { HomePage } from "./pages/HomePage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { ToiletPage } from "./pages/ToiletPage";
+
+function parseRoute(pathname: string): { page: "home" } | { page: "toilet"; slug: string } | { page: "404" } {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  if (clean === "/") return { page: "home" };
+  const m = clean.match(/^\/t\/([a-z0-9]{4,24})$/i);
+  if (m) return { page: "toilet", slug: m[1].toLowerCase() };
+  return { page: "404" };
+}
+
+function AppInner() {
+  const { lang, t, setLang } = useI18n();
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [backdrop, setBackdrop] = useState<BackdropType>("subway");
+  const [langOpen, setLangOpen] = useState(false);
+  const [sfxEnabled, setSfxEnabled] = useState(loadSfxEnabled);
+  const [toast, setToast] = useState<string | null>(null);
+  const [freshCreate, setFreshCreate] = useState<{ slug: string; ownerToken: string } | null>(null);
+
+  useEffect(() => {
+    const onPop = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const navigate = useCallback((path: string) => {
+    window.history.pushState(null, "", path);
+    setPathname(path);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const showToast = useCallback((msg: string) => setToast(msg), []);
+
+  const toggleSfx = () => {
+    const next = !sfxEnabled;
+    setSfxEnabled(next);
+    saveSfxEnabled(next);
+    showToast(next ? `🔊 ${t.sfxOn}` : `🔇 ${t.sfxOff}`);
+  };
+
+  const route = parseRoute(pathname);
+
+  return (
+    <div className={`min-h-[100dvh] w-full neo-grid-bg theme-${backdrop} text-foreground flex flex-col`}>
+      {/* Signature ekmas/neobrutalism-components Marquee ticker */}
+      <NeoMarquee items={t.marqueeItems} />
+
+      <div className="mx-auto flex w-full max-w-[580px] flex-1 flex-col gap-3.5 px-3.5 pt-3.5 pb-10">
+        <header className="flex items-center justify-between gap-2">
+          <NeoButton
+            variant="neutral"
+            size="sm"
+            onClick={() => {
+              setFreshCreate(null);
+              navigate("/");
+            }}
+          >
+            <span>🚽</span>
+            <span className="uppercase">{t.appName}</span>
+          </NeoButton>
+
+          <div className="flex items-center gap-2">
+            <NeoButton
+              variant="neutral"
+              size="icon"
+              onClick={toggleSfx}
+              aria-label={sfxEnabled ? t.sfxOn : t.sfxOff}
+            >
+              {sfxEnabled ? "🔊" : "🔇"}
+            </NeoButton>
+            <NeoButton
+              variant="default"
+              size="sm"
+              onClick={() => setLangOpen(true)}
+              aria-label={t.chooseLang}
+              className="font-mono"
+            >
+              🌐 {lang.toUpperCase()} ▾
+            </NeoButton>
+          </div>
+        </header>
+
+        <main className="flex flex-col gap-3.5">
+          {route.page === "home" && (
+            <HomePage
+              backdrop={backdrop}
+              sfxEnabled={sfxEnabled}
+              onBackdropChange={setBackdrop}
+              onCreated={(slug, ownerToken) => {
+                setFreshCreate({ slug, ownerToken });
+                navigate(`/t/${slug}`);
+              }}
+              onNavigate={navigate}
+            />
+          )}
+
+          {route.page === "toilet" && (
+            <ToiletPage
+              key={route.slug}
+              slug={route.slug}
+              initialOwnerToken={freshCreate?.slug === route.slug ? freshCreate.ownerToken : null}
+              justCreated={freshCreate?.slug === route.slug}
+              sfxEnabled={sfxEnabled}
+              onBackdropResolved={setBackdrop}
+              onToast={showToast}
+              onNavigate={navigate}
+            />
+          )}
+
+          {route.page === "404" && <NotFoundPage onHome={() => navigate("/")} />}
+        </main>
+
+        <footer className="mt-2 text-center font-mono text-[11px] font-bold uppercase text-muted-foreground">
+          🚽 {t.appName} // MADE BY{" "}
+          <a
+            href="https://github.com/longme179"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-2 underline-offset-2 hover:text-foreground"
+          >
+            LONGME (@longme179)
+          </a>
+        </footer>
+      </div>
+
+      <LanguageSheet
+        open={langOpen}
+        onClose={() => setLangOpen(false)}
+        onSelect={(next, msg) => {
+          setLang(next);
+          showToast(msg);
+        }}
+      />
+
+      <Toast message={toast} onDone={() => setToast(null)} />
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <I18nProvider>
+      <AppInner />
+    </I18nProvider>
+  );
+}

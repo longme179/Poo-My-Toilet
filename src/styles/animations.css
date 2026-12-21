@@ -1,0 +1,78 @@
+@keyframes neo-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes fly-orbit {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(14px, -9px) rotate(12deg);
+  }
+  50% {
+    transform: translate(-10px, -16px) rotate(-10deg);
+  }
+  75% {
+    transform: translate(-15px, -4px) rotate(8deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+@keyframes stink-rise {
+  0% {
+    transform: translateY(8px) scaleY(0.85);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.78;
+  }
+  100% {
+    transform: translateY(-28px) scaleY(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes tp-unroll {
+  0% {
+    transform: translateY(-14px) scaleY(0.92);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+}
+
+.anim-marquee {
+  display: flex;
+  width: max-content;
+  animation: neo-marquee 20s linear infinite;
+}
+
+.anim-fly {
+  animation: fly-orbit 3.4s ease-in-out infinite;
+}
+
+.anim-stink {
+  animation: stink-rise 2.6s ease-out infinite;
+}
+
+.anim-tp-unroll {
+  animation: tp-unroll 0.22s cubic-bezier(0.2, 1.1, 0.3, 1);
+  transform-origin: top center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-marquee,
+  .anim-fly,
+  .anim-stink {
+    animation: none;
+  }
+}

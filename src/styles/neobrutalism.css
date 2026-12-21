@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+:root {
+  --border: #000000;
+  --border-radius: 5px;
+  --box-shadow-x: 4px;
+  --box-shadow-y: 4px;
+  --reverse-box-shadow-x: -4px;
+  --reverse-box-shadow-y: -4px;
+  --shadow: var(--box-shadow-x) var(--box-shadow-y) 0px 0px var(--border);
+  --shadow-lg: 6px 6px 0px 0px var(--border);
+  --overlay: rgba(0, 0, 0, 0.78);
+
+  /* Default: Mint Brutal (subway) */
+  --background: #daf5f0;
+  --secondary-background: #ffffff;
+  --foreground: #000000;
+  --muted-foreground: #3f3f46;
+  --main: #52e5a8;
+  --main-foreground: #000000;
+  --accent-alt: #ffdc58;
+  --accent-pink: #ff77a8;
+  --danger: #ff4d4f;
+  --grid-line: rgba(0, 0, 0, 0.08);
+}
+
+.theme-subway {
+  --background: #daf5f0;
+  --secondary-background: #ffffff;
+  --foreground: #000000;
+  --muted-foreground: #3f3f46;
+  --main: #52e5a8;
+  --main-foreground: #000000;
+  --accent-alt: #ffdc58;
+  --accent-pink: #ff77a8;
+  --grid-line: rgba(0, 0, 0, 0.08);
+}
+
+.theme-nightclub {
+  --background: #1d192b;
+  --secondary-background: #292240;
+  --foreground: #f8f5ff;
+  --muted-foreground: #c4b5fd;
+  --main: #c084fc;
+  --main-foreground: #000000;
+  --accent-alt: #ffdc58;
+  --accent-pink: #ff5ca8;
+  --grid-line: rgba(192, 132, 252, 0.14);
+}
+
+.theme-washlet {
+  --background: #fdf0d5;
+  --secondary-background: #ffffff;
+  --foreground: #000000;
+  --muted-foreground: #574534;
+  --main: #ffbe3b;
+  --main-foreground: #000000;
+  --accent-alt: #69db7c;
+  --accent-pink: #ff8787;
+  --grid-line: rgba(0, 0, 0, 0.08);
+}
+
+.theme-haunted {
+  --background: #132018;
+  --secondary-background: #1d3124;
+  --foreground: #ecfccb;
+  --muted-foreground: #a3e635;
+  --main: #a3e635;
+  --main-foreground: #000000;
+  --accent-alt: #facc15;
+  --accent-pink: #fb7185;
+  --grid-line: rgba(163, 230, 53, 0.12);
+}
+
+@theme inline {
+  --color-main: var(--main);
+  --color-background: var(--background);
+  --color-secondary-background: var(--secondary-background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-main-foreground: var(--main-foreground);
+  --color-border: var(--border);
+  --color-overlay: var(--overlay);
+  --color-accent-alt: var(--accent-alt);
+  --color-accent-pink: var(--accent-pink);
+  --color-danger: var(--danger);
+  --radius-base: var(--border-radius);
+  --shadow-shadow: var(--shadow);
+  --shadow-shadow-lg: var(--shadow-lg);
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
+  --font-hand: "Patrick Hand", cursive, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.neo-grid-bg {
+  background-color: var(--background);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1.5px, transparent 1.5px),
+    linear-gradient(to bottom, var(--grid-line) 1.5px, transparent 1.5px);
+  background-size: 36px 36px;
+}
+
+/* ekmas/neobrutalism-components tactile press-snap */
+.neo-snap {
+  box-shadow: var(--shadow);
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+
+.neo-snap:hover:not(:disabled) {
+  transform: translate(var(--box-shadow-x), var(--box-shadow-y));
+  box-shadow: none;
+}
+
+.neo-snap:active:not(:disabled) {
+  transform: translate(var(--box-shadow-x), var(--box-shadow-y));
+  box-shadow: none;
+}
+
+.neo-snap-sm {
+  box-shadow: 2px 2px 0px 0px var(--border);
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.neo-snap-sm:hover:not(:disabled),
+.neo-snap-sm:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Neobrutalist Toilet Paper perforated sheet */
+.neo-tp-sheet {
+  background: #fffef7;
+  color: #000000;
+  border: 3px solid #000000;
+  border-radius: var(--border-radius);
+  box-shadow: 6px 6px 0px 0px #000000;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1.2px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+
+.neo-tp-tear {
+  border: none;
+  border-top: 2.5px dashed #000000;
+  margin: 12px 0;
+}
+
+.neo-tp-hand {
+  font-family: var(--font-hand);
+  font-size: 1.45rem;
+  line-height: 1.42;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #111111;
+}
+
+/* Flip-style Neobrutalist countdown tile */
+.neo-flip-tile {
+  position: relative;
+  min-width: 52px;
+  padding: 6px 8px;
+  border-radius: var(--border-radius);
+  border: 2px solid #000000;
+  background: #000000;
+  color: var(--accent-alt);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 1.2rem;
+  text-align: center;
+  box-shadow: 3px 3px 0px 0px var(--main);
+}
+
+.neo-flip-tile::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

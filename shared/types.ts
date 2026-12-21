@@ -1,0 +1,111 @@
+import type {
+  BackdropType,
+  BowlStyle,
+  GarnishType,
+  PooType,
+  TopperType,
+  UnlockMode,
+} from "./catalog";
+
+export interface UnlockState {
+  isUnlocked: boolean;
+  reason: "instant" | "force_unlocked" | "date_reached" | "date_locked" | "clog_reached" | "clog_locked";
+  remainingCount: number | null;
+  unlocksAt: number | null;
+}
+
+export interface ToiletPublic {
+  slug: string;
+  ownerName: string;
+  bowlStyle: BowlStyle;
+  topper: TopperType;
+  backdrop: BackdropType;
+  unlockMode: UnlockMode;
+  unlockAt: number | null;
+  unlockCount: number | null;
+  forceUnlocked: boolean;
+  isClosed: boolean;
+  hasPin: boolean;
+  isOwner: boolean;
+  pooCount: number;
+  unlockState: UnlockState;
+  createdAt: number;
+}
+
+export type PooVisibility = "readable" | "time_locked" | "owner_only";
+
+export interface PooPublic {
+  id: string;
+  pooType: PooType;
+  garnish: GarnishType;
+  senderName: string;
+  isAnonymous: boolean;
+  isSecret: boolean;
+  visibility: PooVisibility;
+  message: string | null;
+  slotSeed: number;
+  createdAt: number;
+}
+
+export interface CreateToiletRequest {
+  ownerName: string;
+  bowlStyle: BowlStyle;
+  topper: TopperType;
+  backdrop: BackdropType;
+  unlockMode: UnlockMode;
+  unlockAt?: number | null;
+  unlockCount?: number | null;
+  pin?: string;
+}
+
+export interface CreateToiletResponse {
+  slug: string;
+  ownerToken: string;
+  toilet: ToiletPublic;
+}
+
+export interface UpdateToiletRequest {
+  isClosed?: boolean;
+  forceUnlocked?: boolean;
+  bowlStyle?: BowlStyle;
+  topper?: TopperType;
+  backdrop?: BackdropType;
+  pin?: string;
+}
+
+export interface DropPooRequest {
+  pooType: PooType;
+  garnish?: GarnishType;
+  senderName?: string;
+  isAnonymous?: boolean;
+  isSecret?: boolean;
+  message: string;
+  website?: string; // Honeypot field — must stay empty
+}
+
+export interface DropPooResponse {
+  poo: PooPublic;
+  pooCount: number;
+  unlockState: UnlockState;
+}
+
+export interface PooListResponse {
+  items: PooPublic[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  unlockState: UnlockState;
+  isOwner: boolean;
+}
+
+export interface AuthRequest {
+  ownerToken?: string;
+  pin?: string;
+}
+
+export interface ApiErrorBody {
+  error: string;
+  code: string;
+  retryAfterSec?: number;
+}

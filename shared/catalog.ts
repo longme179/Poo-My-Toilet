@@ -1,0 +1,135 @@
+export const BOWL_STYLES = [
+  "classic",
+  "gold",
+  "bidet",
+  "squat",
+  "outhouse",
+] as const;
+export type BowlStyle = (typeof BOWL_STYLES)[number];
+
+export const TOPPERS = [
+  "duck",
+  "plunger",
+  "cactus",
+  "manga",
+  "candle",
+  "crown",
+] as const;
+export type TopperType = (typeof TOPPERS)[number];
+
+export const BACKDROPS = [
+  "subway",
+  "nightclub",
+  "washlet",
+  "haunted",
+] as const;
+export type BackdropType = (typeof BACKDROPS)[number];
+
+export const POO_TYPES = [
+  "classic",
+  "golden",
+  "spicy",
+  "unicorn",
+  "ninja",
+  "coffee",
+  "matcha",
+  "ghost",
+  "brick",
+  "taco",
+] as const;
+export type PooType = (typeof POO_TYPES)[number];
+
+export const GARNISHES = [
+  "none",
+  "corn",
+  "flag",
+  "crown",
+  "flies",
+  "sparkles",
+] as const;
+export type GarnishType = (typeof GARNISHES)[number];
+
+export const UNLOCK_MODES = ["instant", "date", "clog"] as const;
+export type UnlockMode = (typeof UNLOCK_MODES)[number];
+
+// shortcut: caps simultaneous physics rigid bodies to 100 per batch for mobile 60fps; upgrade to instanced canvas if >100 needed at once
+export const POOS_PER_PAGE = 100;
+export const MAX_NAME_LEN = 24;
+export const MAX_MESSAGE_LEN = 500;
+export const MIN_CLOG_GOAL = 3;
+export const MAX_CLOG_GOAL = 100;
+export const MIN_PIN_LEN = 4;
+export const MAX_PIN_LEN = 16;
+export const MAX_UNLOCK_FUTURE_MS = 366 * 24 * 60 * 60 * 1000;
+export const MAX_BODY_BYTES = 8 * 1024;
+
+export type ClogTierKey = "clean" | "fresh" | "funky" | "biohazard" | "clogged";
+
+export interface ClogTierInfo {
+  level: 0 | 1 | 2 | 3 | 4;
+  key: ClogTierKey;
+  progress: number;
+  waterColor: string;
+  hasFlies: boolean;
+  hasStink: boolean;
+  isOverflowing: boolean;
+}
+
+export function getClogTier(pooCount: number): ClogTierInfo {
+  const count = Math.max(0, Math.floor(pooCount));
+  const progress = Math.min(100, Math.round((count / 20) * 100));
+
+  if (count === 0) {
+    return {
+      level: 0,
+      key: "clean",
+      progress: 0,
+      waterColor: "#7de2ff",
+      hasFlies: false,
+      hasStink: false,
+      isOverflowing: false,
+    };
+  }
+  if (count <= 4) {
+    return {
+      level: 1,
+      key: "fresh",
+      progress,
+      waterColor: "#8ed8d2",
+      hasFlies: false,
+      hasStink: false,
+      isOverflowing: false,
+    };
+  }
+  if (count <= 11) {
+    return {
+      level: 2,
+      key: "funky",
+      progress,
+      waterColor: "#a8c77f",
+      hasFlies: true,
+      hasStink: false,
+      isOverflowing: false,
+    };
+  }
+  if (count <= 19) {
+    return {
+      level: 3,
+      key: "biohazard",
+      progress,
+      waterColor: "#9eb35b",
+      hasFlies: true,
+      hasStink: true,
+      isOverflowing: false,
+    };
+  }
+  return {
+    level: 4,
+    key: "clogged",
+    progress: 100,
+    waterColor: "#8f8d42",
+    hasFlies: true,
+    hasStink: true,
+    isOverflowing: true,
+  };
+}

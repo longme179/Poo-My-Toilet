@@ -1,0 +1,17 @@
+{
+  "name": "Poo My Toilet! — Đầy Bồn Cầu Đi!",
+  "short_name": "Poo My Toilet",
+  "description": "Share your custom toilet link so friends can drop poos and secret toilet-paper notes!",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#191628",
+  "theme_color": "#191628",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
