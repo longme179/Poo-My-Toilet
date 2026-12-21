@@ -1,4 +1,5 @@
 import { isValidSlug } from "./lib/auth";
+import { sweepExpiredToilets } from "./lib/expiry";
 import { errorJson } from "./lib/http";
 import { handleToiletPageOg } from "./routes/og";
 import { handleDeletePoo, handleDropPoo, handleListPoos } from "./routes/poos";
@@ -42,7 +43,7 @@ export default {
         if (toiletMatch) {
           const slug = toiletMatch[1].toLowerCase();
           if (!isValidSlug(slug)) return errorJson(404, "NOT_FOUND", "Toilet not found");
-          if (method === "GET") return await handleGetToilet(request, env, slug);
+          if (method === "GET") return await handleGetToilet(request, env, ctx, slug);
           if (method === "PATCH") return await handleUpdateToilet(request, env, slug);
           if (method === "DELETE") return await handleDeleteToilet(request, env, slug);
           return errorJson(405, "METHOD_NOT_ALLOWED", "Method not allowed");
@@ -93,5 +94,9 @@ export default {
       );
       return errorJson(500, "INTERNAL_ERROR", "Something clogged the pipes. Please try again.");
     }
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(sweepExpiredToilets(env.DB, Date.now()));
   },
 } satisfies ExportedHandler<Env>;

@@ -20,6 +20,12 @@ export interface TranslationDict {
   sfxOn: string;
   sfxOff: string;
   createTitle: string;
+  freeBadge: string;
+  autoExpiryHint: string;
+  autoExpiryStatus: (dateText: string) => string;
+  demoPooToast: string;
+  cancelBtn: string;
+  confirmDeleteBtn: string;
   ownerNameLabel: string;
   ownerNamePlaceholder: string;
   bowlLabel: string;
@@ -125,6 +131,12 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     sfxOn: "SFX On",
     sfxOff: "Muted",
     createTitle: "Build Your Throne",
+    freeBadge: "FREE",
+    autoExpiryHint: "Auto-flushes from database after 30 days of inactivity.",
+    autoExpiryStatus: (dateText) => `Auto-flushes if inactive until ${dateText} (visiting or dropping resets the 30-day timer).`,
+    demoPooToast: "Demo preview! Install your own toilet below to collect real friend notes.",
+    cancelBtn: "Cancel",
+    confirmDeleteBtn: "Yes, Delete Forever",
     ownerNameLabel: "Whose toilet is this?",
     ownerNamePlaceholder: "e.g. Long, Linh, Dave...",
     bowlLabel: "Toilet Bowl",
@@ -134,7 +146,7 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     unlockDateLabel: "Unlock Date & Time",
     clogGoalLabel: "Poos needed to unclog",
     pinLabel: "Recovery PIN (Optional)",
-    pinPlaceholder: "4-16 chars to recover on another phone",
+    pinPlaceholder: "4-16 chars (optional)",
     pinHint: "We also give you a private Golden Plunger Link right after creation.",
     installToiletCta: "🚽 Install My Toilet!",
     installing: "Installing plumbing...",
@@ -188,7 +200,7 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     tpSecretTitle: (owner) => `🔒 Stink-Sealed! Only ${owner} can unroll this toilet paper.`,
     tpFromLabel: "Dropped by",
     tpSaveCardCta: "📸 Save TP Card",
-    tpFlushCta: "🌀 Flush This Turd",
+    tpFlushCta: "🗑️ Flush This Turd",
     tpFlushedToast: "WHOOSH! Flushed down the drain.",
     ownerSheetTitle: "🔑 Golden Plunger Controls",
     goldenKeyWarn: "Save your Private Owner Link! Never share it publicly — anyone with it can read secret notes and flush poos.",
@@ -279,6 +291,12 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     sfxOn: "Bật tiếng",
     sfxOff: "Tắt tiếng",
     createTitle: "Lắp Đặt Bồn Cầu",
+    freeBadge: "MIỄN PHÍ",
+    autoExpiryHint: "Tự động xả sạch khỏi dữ liệu sau 30 ngày không hoạt động.",
+    autoExpiryStatus: (dateText) => `Tự xóa nếu không hoạt động tới ${dateText} (có người ghé thăm hoặc thả cục sẽ gia hạn thêm 30 ngày).`,
+    demoPooToast: "Bản xem thử thôi! Lắp bồn cầu riêng bên dưới để rủ bạn bè vào thả cục thật.",
+    cancelBtn: "Hủy bỏ",
+    confirmDeleteBtn: "Xác nhận xóa vĩnh viễn",
     ownerNameLabel: "Bồn cầu này của ai?",
     ownerNamePlaceholder: "VD: Long, Linh, Minh...",
     bowlLabel: "Kiểu Bồn Cầu",
@@ -342,7 +360,7 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     tpSecretTitle: (owner) => `🔒 Bí mật! Chỉ mình ${owner} mới được rút tờ giấy này.`,
     tpFromLabel: "Người thả",
     tpSaveCardCta: "📸 Lưu Ảnh Tờ Giấy",
-    tpFlushCta: "🌀 Xả Nước Cục Này",
+    tpFlushCta: "🗑️ Xả Nước Cục Này",
     tpFlushedToast: "ÀO! Đã xả trôi ra biển lớn.",
     ownerSheetTitle: "🔑 Cây Thông Bồn Vàng",
     goldenKeyWarn: "Lưu kỹ Link Chủ Bồn! Đừng đăng công khai — ai có link này sẽ đọc được tin mật và xả nước được.",

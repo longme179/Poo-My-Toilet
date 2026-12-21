@@ -62,6 +62,10 @@ export const MIN_PIN_LEN = 4;
 export const MAX_PIN_LEN = 16;
 export const MAX_UNLOCK_FUTURE_MS = 366 * 24 * 60 * 60 * 1000;
 export const MAX_BODY_BYTES = 8 * 1024;
+export const INACTIVE_TTL_DAYS = 30;
+export const INACTIVE_TTL_MS = INACTIVE_TTL_DAYS * 24 * 60 * 60 * 1000;
+export const POST_UNLOCK_GRACE_MS = 14 * 24 * 60 * 60 * 1000;
+export const MIN_VALID_EPOCH_MS = 1_700_000_000_000; // Nov 2023 clock sanity floor
 
 export type ClogTierKey = "clean" | "fresh" | "funky" | "biohazard" | "clogged";
 

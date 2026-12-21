@@ -80,7 +80,7 @@ export function ClogMeter({ pooCount, unlockState, onCountdownElapsed }: ClogMet
               { val: timeParts.mins, label: t.mins },
               { val: timeParts.secs, label: t.secs },
             ].map((u) => (
-              <div key={u.label} className="flex flex-col items-center gap-1">
+              <div key={u.label} className="flex flex-col items-center gap-2">
                 <div className="neo-flip-tile">{u.val}</div>
                 <span className="font-mono text-[10px] font-bold uppercase text-muted-foreground">
                   {u.label}

@@ -1,6 +1,7 @@
 import type { BackdropType, BowlStyle, TopperType, UnlockMode } from "@shared/catalog";
 import type { CreateToiletResponse, ToiletPublic } from "@shared/types";
 import {
+  computeExpiresAt,
   computeUnlockState,
   validateAuthPayload,
   validateCreateToilet,
@@ -20,6 +21,7 @@ import {
   sha256Hex,
   verifyPin,
 } from "../lib/crypto";
+import { purgeToiletByOwner, touchToiletActivity } from "../lib/expiry";
 import { errorJson, json, readBoundedJson } from "../lib/http";
 import { checkRateLimit, cleanupExpiredRateLimits } from "../lib/rateLimit";
 
@@ -37,6 +39,7 @@ export interface ToiletRow {
   owner_token_hash: string;
   pin_hash: string | null;
   created_at: number;
+  last_active_at: number;
 }
 
 export function mapToiletPublic(
@@ -45,6 +48,7 @@ export function mapToiletPublic(
   isOwner: boolean,
   nowMs = Date.now(),
 ): ToiletPublic {
+  const effectiveLastActive = Math.max(row.created_at, row.last_active_at || 0);
   const unlockState = computeUnlockState(
     {
       unlockMode: row.unlock_mode,
@@ -55,6 +59,12 @@ export function mapToiletPublic(
     pooCount,
     nowMs,
   );
+  const expiresAt = computeExpiresAt({
+    createdAt: row.created_at,
+    lastActiveAt: effectiveLastActive,
+    unlockMode: row.unlock_mode,
+    unlockAt: row.unlock_at,
+  });
   return {
     slug: row.slug,
     ownerName: row.owner_name,
@@ -71,6 +81,8 @@ export function mapToiletPublic(
     pooCount,
     unlockState,
     createdAt: row.created_at,
+    lastActiveAt: effectiveLastActive,
+    expiresAt,
   };
 }
 
@@ -141,8 +153,8 @@ export async function handleCreateToilet(
       `INSERT INTO toilets (
         slug, owner_name, bowl_style, topper, backdrop,
         unlock_mode, unlock_at, unlock_count, force_unlocked, is_closed,
-        owner_token_hash, pin_hash, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`,
+        owner_token_hash, pin_hash, created_at, last_active_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)`,
     )
     .bind(
       slug,
@@ -155,6 +167,7 @@ export async function handleCreateToilet(
       input.unlockCount ?? null,
       ownerTokenHash,
       pinHash,
+      nowMs,
       nowMs,
     )
     .run();
@@ -175,6 +188,7 @@ export async function handleCreateToilet(
     owner_token_hash: ownerTokenHash,
     pin_hash: pinHash,
     created_at: nowMs,
+    last_active_at: nowMs,
   };
 
   console.log(
@@ -200,17 +214,25 @@ export async function handleCreateToilet(
 export async function handleGetToilet(
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
   slug: string,
 ): Promise<Response> {
   const row = await loadToiletRow(env.DB, slug);
   if (!row) {
     return errorJson(404, "NOT_FOUND", "Toilet not found");
   }
+  const nowMs = Date.now();
+  // SPA visits refresh last_active_at (1h throttle) so active toilets are rescued before Cron
+  ctx.waitUntil(touchToiletActivity(env.DB, slug, row.last_active_at || row.created_at, nowMs, false));
   const [pooCount, isOwner] = await Promise.all([
     countPoos(env.DB, slug),
     isRequestOwner(request, env.DB, row),
   ]);
-  return json(mapToiletPublic(row, pooCount, isOwner));
+  const effectiveRow: ToiletRow = {
+    ...row,
+    last_active_at: Math.max(row.last_active_at || 0, row.created_at, nowMs),
+  };
+  return json(mapToiletPublic(effectiveRow, pooCount, isOwner, nowMs));
 }
 
 export async function handleUpdateToilet(
@@ -259,6 +281,8 @@ export async function handleUpdateToilet(
     binds.push(await hashPin(patch.pin));
   }
 
+  sets.push("last_active_at = MAX(COALESCE(last_active_at, 0), ?)");
+  binds.push(Date.now());
   binds.push(slug);
   await env.DB
     .prepare(`UPDATE toilets SET ${sets.join(", ")} WHERE slug = ?`)
@@ -284,11 +308,7 @@ export async function handleDeleteToilet(
   const owner = await isRequestOwner(request, env.DB, row);
   if (!owner) return errorJson(403, "FORBIDDEN", "Owner plunger key required");
 
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM poos WHERE toilet_slug = ?").bind(slug),
-    env.DB.prepare("DELETE FROM owner_sessions WHERE toilet_slug = ?").bind(slug),
-    env.DB.prepare("DELETE FROM toilets WHERE slug = ?").bind(slug),
-  ]);
+  await purgeToiletByOwner(env.DB, slug);
 
   console.log(JSON.stringify({ event: "toilet_deleted", slug }));
   return json(

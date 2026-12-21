@@ -2,6 +2,7 @@ import {
   BACKDROPS,
   BOWL_STYLES,
   GARNISHES,
+  INACTIVE_TTL_MS,
   MAX_CLOG_GOAL,
   MAX_MESSAGE_LEN,
   MAX_NAME_LEN,
@@ -10,6 +11,7 @@ import {
   MIN_CLOG_GOAL,
   MIN_PIN_LEN,
   POO_TYPES,
+  POST_UNLOCK_GRACE_MS,
   TOPPERS,
   UNLOCK_MODES,
   type BackdropType,
@@ -309,4 +311,21 @@ export function computeUnlockState(
     return { isUnlocked: true, reason: "clog_reached", remainingCount: 0, unlocksAt: null };
   }
   return { isUnlocked: false, reason: "clog_locked", remainingCount: remaining, unlocksAt: null };
+}
+
+export interface ExpiryInput {
+  createdAt: number;
+  lastActiveAt: number;
+  unlockMode: UnlockMode;
+  unlockAt: number | null;
+}
+
+export function computeExpiresAt(toilet: ExpiryInput): number {
+  // Always guard against lastActiveAt === 0 during deploy/migration transitions
+  const effectiveActive = Math.max(toilet.createdAt || 0, toilet.lastActiveAt || 0);
+  const baseExpiry = effectiveActive + INACTIVE_TTL_MS;
+  if (toilet.unlockMode === "date" && toilet.unlockAt !== null && Number.isFinite(toilet.unlockAt)) {
+    return Math.max(baseExpiry, toilet.unlockAt + POST_UNLOCK_GRACE_MS);
+  }
+  return baseExpiry;
 }

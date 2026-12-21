@@ -26,6 +26,7 @@ interface HomePageProps {
   sfxEnabled: boolean;
   onBackdropChange: (next: BackdropType) => void;
   onCreated: (slug: string, ownerToken: string) => void;
+  onToast: (msg: string) => void;
   onNavigate: (path: string) => void;
 }
 
@@ -40,6 +41,7 @@ export function HomePage({
   sfxEnabled,
   onBackdropChange,
   onCreated,
+  onToast,
   onNavigate,
 }: HomePageProps) {
   const { t } = useI18n();
@@ -131,9 +133,6 @@ export function HomePage({
   return (
     <>
       <div className="pt-1 text-center">
-        <div className="mb-2 flex justify-center">
-          <NeoBadge variant="accent">2D SIDE-VIEW PHYSICS EDITION</NeoBadge>
-        </div>
         <h1 className="m-0 mb-1.5 text-3xl sm:text-4xl font-black uppercase tracking-tight">
           {t.appName}
         </h1>
@@ -146,6 +145,7 @@ export function HomePage({
         topper={topper}
         pooCount={3}
         poos={previewPoos}
+        onSelectPoo={() => onToast(t.demoPooToast)}
         onSplashSound={() => playPlop(sfxEnabled)}
         onFlushSound={() => playFlush(sfxEnabled)}
       />
@@ -155,7 +155,7 @@ export function HomePage({
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex items-center justify-between border-b-2 border-border pb-2.5">
             <h2 className="m-0 text-lg font-black uppercase tracking-tight">{t.createTitle}</h2>
-            <NeoBadge variant="neutral">FREE</NeoBadge>
+            <NeoBadge variant="accent">{t.freeBadge}</NeoBadge>
           </div>
 
           <div>
@@ -220,7 +220,7 @@ export function HomePage({
                 <NeoButton
                   key={bg}
                   size="sm"
-                  variant={backdrop === bg ? "default" : "neutral"}
+                  variant={backdrop === bg ? "accent" : "neutral"}
                   onClick={() => onBackdropChange(bg)}
                 >
                   {t.backdrops[bg]}
@@ -234,7 +234,7 @@ export function HomePage({
             <span className="mb-1.5 block font-mono text-xs font-bold uppercase text-muted-foreground">
               {t.unlockModeLabel}
             </span>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
               {UNLOCK_MODES.map((m) => {
                 const active = unlockMode === m;
                 return (
@@ -338,6 +338,9 @@ export function HomePage({
           <NeoButton type="submit" variant="accent" fullWidth disabled={submitting}>
             {submitting ? t.installing : t.installToiletCta}
           </NeoButton>
+          <p className="m-0 text-center font-mono text-[11px] font-bold text-muted-foreground">
+            ⏳ {t.autoExpiryHint}
+          </p>
         </form>
       </NeoCard>
 

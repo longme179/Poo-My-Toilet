@@ -86,7 +86,7 @@ export function DropPooModal({ open, slug, ownerName, onClose, onDropped }: Drop
           <span className="mb-2 block font-mono text-xs font-bold uppercase text-muted-foreground">
             {t.pickPooStep}
           </span>
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2">
             {POO_TYPES.map((type) => {
               const selected = pooType === type;
               return (

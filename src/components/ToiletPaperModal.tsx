@@ -7,6 +7,7 @@ import { NeoButton, NeoDialog } from "./ui/NeoPrimitives";
 interface ToiletPaperModalProps {
   poo: PooPublic | null;
   toilet: ToiletPublic;
+  shareUrl: string;
   onClose: () => void;
   onFlushPoo: (poo: PooPublic) => void;
   onSavedCard: () => void;
@@ -15,6 +16,7 @@ interface ToiletPaperModalProps {
 export function ToiletPaperModal({
   poo,
   toilet,
+  shareUrl,
   onClose,
   onFlushPoo,
   onSavedCard,
@@ -39,11 +41,20 @@ export function ToiletPaperModal({
             <div>
               <div className="text-sm font-black uppercase text-black">{t.poos[poo.pooType]}</div>
               <div className="font-mono text-[11px] font-bold text-neutral-600">
-                {t.tpFromLabel}: {sender} · {dateText}
+                <span>
+                  {t.tpFromLabel}: {sender}
+                </span>{" "}
+                · <span className="whitespace-nowrap">{dateText}</span>
               </div>
             </div>
           </div>
-          <NeoButton variant="neutral" size="icon" onClick={onClose} aria-label={t.close}>
+          <NeoButton
+            variant="neutral"
+            size="icon"
+            onClick={onClose}
+            aria-label={t.close}
+            className="!bg-white !text-black shrink-0"
+          >
             ✕
           </NeoButton>
         </div>
@@ -80,7 +91,7 @@ export function ToiletPaperModal({
               variant="default"
               size="sm"
               onClick={() => {
-                downloadTpRoastCard(toilet, poo, lang);
+                downloadTpRoastCard(toilet, poo, shareUrl, lang);
                 onSavedCard();
               }}
             >

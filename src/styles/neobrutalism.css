@@ -37,15 +37,15 @@
 }
 
 .theme-nightclub {
-  --background: #1d192b;
-  --secondary-background: #292240;
-  --foreground: #f8f5ff;
-  --muted-foreground: #c4b5fd;
+  --background: #1a1429;
+  --secondary-background: #302552;
+  --foreground: #ffffff;
+  --muted-foreground: #e4d9ff;
   --main: #c084fc;
   --main-foreground: #000000;
   --accent-alt: #ffdc58;
-  --accent-pink: #ff5ca8;
-  --grid-line: rgba(192, 132, 252, 0.14);
+  --accent-pink: #ff6ea9;
+  --grid-line: rgba(192, 132, 252, 0.16);
 }
 
 .theme-washlet {
@@ -61,15 +61,15 @@
 }
 
 .theme-haunted {
-  --background: #132018;
-  --secondary-background: #1d3124;
-  --foreground: #ecfccb;
-  --muted-foreground: #a3e635;
+  --background: #122118;
+  --secondary-background: #223b2c;
+  --foreground: #f7fee7;
+  --muted-foreground: #d9f99d;
   --main: #a3e635;
   --main-foreground: #000000;
   --accent-alt: #facc15;
   --accent-pink: #fb7185;
-  --grid-line: rgba(163, 230, 53, 0.12);
+  --grid-line: rgba(163, 230, 53, 0.14);
 }
 
 @theme inline {

@@ -155,26 +155,32 @@ export async function handleDropPoo(
   const id = generatePooId();
   const slotSeed = generateSlotSeed();
 
-  await env.DB
-    .prepare(
-      `INSERT INTO poos (
-        id, toilet_slug, poo_type, garnish, sender_name,
-        is_anonymous, is_secret, message, slot_seed, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      id,
-      slug,
-      input.pooType,
-      input.garnish,
-      input.senderName,
-      input.isAnonymous ? 1 : 0,
-      1,
-      input.message,
-      slotSeed,
-      nowMs,
-    )
-    .run();
+  await env.DB.batch([
+    env.DB
+      .prepare(
+        `INSERT INTO poos (
+          id, toilet_slug, poo_type, garnish, sender_name,
+          is_anonymous, is_secret, message, slot_seed, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        slug,
+        input.pooType,
+        input.garnish,
+        input.senderName,
+        input.isAnonymous ? 1 : 0,
+        1,
+        input.message,
+        slotSeed,
+        nowMs,
+      ),
+    env.DB
+      .prepare(
+        "UPDATE toilets SET last_active_at = MAX(COALESCE(last_active_at, 0), ?) WHERE slug = ?",
+      )
+      .bind(nowMs, slug),
+  ]);
 
   const [pooCount, isOwner] = await Promise.all([
     countPoos(env.DB, slug),

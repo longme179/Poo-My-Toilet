@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import type { CreateToiletResponse, PooListResponse, ToiletPublic } from "@shared/types";
 import worker from "../worker/index";
 
-const SCHEMA_SQL = readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8");
+const SCHEMA_SQL =
+  readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8") +
+  "\n" +
+  readFileSync(new URL("../migrations/0002_auto_expiry.sql", import.meta.url), "utf8");
 
 /** Minimal real SQLite-backed D1Database test harness using Node 22 built-in node:sqlite */
 function createTestDb() {

@@ -93,12 +93,10 @@ const BOWL_PALETTES: Record<
 
 function clipInnerBowl(ctx: CanvasRenderingContext2D) {
   ctx.beginPath();
-  ctx.moveTo(BOWL_LEFT_X - 2, BOWL_RIM_Y - 14);
-  ctx.lineTo(BOWL_LEFT_X - 2, BOWL_RIM_Y);
+  ctx.moveTo(BOWL_LEFT_X - 1, BOWL_RIM_Y + 2);
   ctx.bezierCurveTo(166, 280, 198, 330, 236, BOWL_BOTTOM_Y);
   ctx.lineTo(282, BOWL_BOTTOM_Y);
-  ctx.bezierCurveTo(320, 330, 350, 280, BOWL_RIGHT_X + 2, BOWL_RIM_Y);
-  ctx.lineTo(BOWL_RIGHT_X + 2, BOWL_RIM_Y - 14);
+  ctx.bezierCurveTo(320, 330, 350, 280, BOWL_RIGHT_X + 1, BOWL_RIM_Y + 2);
   ctx.closePath();
   ctx.clip();
 }
@@ -157,7 +155,7 @@ function renderSideTopper(topper: TopperType) {
       );
     case "crown":
       return (
-        <g transform="translate(52 34)">
+        <g transform="translate(56 34)">
           <rect x="12" y="30" width="40" height="34" rx="3" fill="#fffdf6" stroke="#000" strokeWidth="3" />
           <ellipse cx="32" cy="30" rx="20" ry="6" fill="#f3ebdc" stroke="#000" strokeWidth="2.8" />
           <ellipse cx="32" cy="30" rx="7" ry="2.4" fill="#000" />
@@ -556,11 +554,10 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
 
     return (
       <div className="rounded-base border-2 border-border bg-secondary-background shadow-shadow overflow-hidden">
-        {/* Stage Header Ribbon */}
-        <div className="flex items-center justify-between gap-2 border-b-2 border-border bg-background px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide">
-          <span>SIDE-CUTAWAY // 2D PHYSICS</span>
+        {/* Clean Stage Status Bar (removed dev jargon) */}
+        <div className="flex items-center justify-center gap-2 border-b-2 border-border bg-background px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide text-center">
           {spilledCount > 0 ? (
-            <span className="rounded-base border-2 border-border bg-danger px-2 py-0.5 text-white">
+            <span className="rounded-base border-2 border-border bg-danger px-2.5 py-0.5 text-white">
               🌊 {t.overflowBadge(spilledCount)}
             </span>
           ) : (
@@ -606,78 +603,102 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
             {/* Tank Topper on Left Lid */}
             {renderSideTopper(topper)}
 
-            {/* Left Toilet Tank (Side View) */}
-            <g>
-              <rect
-                x="24"
-                y="112"
-                width="124"
-                height="112"
-                rx="4"
-                fill={palette.tank}
-                stroke="#000"
-                strokeWidth="3.5"
-              />
-              {/* Tank inner shadow stripe */}
-              <rect x="26" y="114" width="16" height="108" fill={palette.tankShade} opacity="0.8" />
-              {/* Tank Lid */}
-              <rect
-                x="18"
-                y="98"
-                width="136"
-                height="16"
-                rx="3"
-                fill={palette.rim}
-                stroke="#000"
-                strokeWidth="3.5"
-              />
-              {/* Style details on Tank */}
-              {bowlStyle === "outhouse" && (
-                <path
-                  d="M78 144 A16 16 0 1 0 78 176 A11 11 0 1 1 78 144 Z"
-                  fill={palette.accent}
+            {/* Left Tank (Distinct Side-View Squat Cistern vs Seated Tank) */}
+            {bowlStyle === "squat" ? (
+              <g>
+                {/* High wall-mounted slim cistern + vertical chrome pipe + pull chain */}
+                <rect
+                  x="28"
+                  y="98"
+                  width="116"
+                  height="64"
+                  rx="4"
+                  fill={palette.tank}
                   stroke="#000"
-                  strokeWidth="2.5"
+                  strokeWidth="3.5"
                 />
-              )}
-              {bowlStyle === "gold" && (
-                <g fill="#fffdf0" stroke="#000" strokeWidth="1.8">
-                  <path d="M56 148 L60 138 L64 148 L74 152 L64 156 L60 166 L56 156 L46 152 Z" />
-                </g>
-              )}
-              {bowlStyle === "bidet" && (
-                <g transform="translate(40 162)">
-                  <rect x="0" y="0" width="54" height="28" rx="3" fill="#000" />
-                  <circle cx="14" cy="14" r="5" fill="#4cc9f0" />
-                  <circle cx="29" cy="14" r="5" fill="#ff77a8" />
-                  <circle cx="43" cy="14" r="4" fill="#52e5a8" />
-                </g>
-              )}
-              {/* Pipe connecting tank to pedestal */}
-              <rect x="116" y="224" width="38" height="30" fill={palette.pipe} stroke="#000" strokeWidth="3.5" />
-            </g>
+                <rect x="22" y="92" width="128" height="12" rx="3" fill={palette.rim} stroke="#000" strokeWidth="3.2" />
+                <rect x="76" y="162" width="18" height="86" fill={palette.pipe} stroke="#000" strokeWidth="3.2" />
+                <rect x="76" y="232" width="84" height="18" fill={palette.pipe} stroke="#000" strokeWidth="3.2" />
+                {/* Decorative wall pull-chain */}
+                <line x1="138" y1="162" x2="138" y2="202" stroke="#000" strokeWidth="2.4" strokeDasharray="4 3" />
+                <circle cx="138" cy="206" r="6" fill={palette.accent} stroke="#000" strokeWidth="2.4" />
+              </g>
+            ) : (
+              <g>
+                <rect
+                  x="24"
+                  y="112"
+                  width="124"
+                  height="112"
+                  rx="4"
+                  fill={palette.tank}
+                  stroke="#000"
+                  strokeWidth="3.5"
+                />
+                {/* Tank inner shadow stripe */}
+                <rect x="26" y="114" width="16" height="108" fill={palette.tankShade} opacity="0.8" />
+                {/* Rustic Outhouse wood plank grooves */}
+                {bowlStyle === "outhouse" && (
+                  <g stroke="#000" strokeWidth="1.8" opacity="0.35">
+                    <line x1="56" y1="114" x2="56" y2="222" />
+                    <line x1="88" y1="114" x2="88" y2="222" />
+                    <line x1="120" y1="114" x2="120" y2="222" />
+                  </g>
+                )}
+                {/* Tank Lid */}
+                <rect
+                  x="18"
+                  y="98"
+                  width="136"
+                  height="16"
+                  rx="3"
+                  fill={palette.rim}
+                  stroke="#000"
+                  strokeWidth="3.5"
+                />
+                {/* Style details placed cleanly BELOW the flush button area */}
+                {bowlStyle === "outhouse" && (
+                  <path
+                    d="M90 166 A15 15 0 1 0 90 196 A10 10 0 1 1 90 166 Z"
+                    fill={palette.accent}
+                    stroke="#000"
+                    strokeWidth="2.5"
+                  />
+                )}
+                {bowlStyle === "gold" && (
+                  <g fill="#fffdf0" stroke="#000" strokeWidth="1.8">
+                    <path d="M84 172 L88 162 L92 172 L102 176 L92 180 L88 190 L84 180 L74 176 Z" />
+                  </g>
+                )}
+                {/* Pipe connecting tank to pedestal */}
+                <rect x="116" y="224" width="38" height="30" fill={palette.pipe} stroke="#000" strokeWidth="3.5" />
+              </g>
+            )}
 
-            {/* Toilet Pedestal Base */}
-            <path
-              d="M178 308 L166 414 L340 414 L326 308 Z"
-              fill={palette.shell}
-              stroke="#000"
-              strokeWidth="3.5"
-              strokeLinejoin="round"
-            />
+            {/* Toilet Pedestal Base (or low tiled ceramic surround for Street Squat) */}
+            {bowlStyle === "squat" ? (
+              <rect
+                x="146"
+                y="204"
+                width="226"
+                height="210"
+                rx="8"
+                fill={palette.shell}
+                stroke="#000"
+                strokeWidth="3.5"
+              />
+            ) : (
+              <path
+                d="M178 308 L166 414 L340 414 L326 308 Z"
+                fill={palette.shell}
+                stroke="#000"
+                strokeWidth="3.5"
+                strokeLinejoin="round"
+              />
+            )}
 
-            {/* Cutaway S-Trap Drain Pipe visible inside Pedestal */}
-            <path
-              d="M236 328 L236 368 C236 396, 206 402, 196 376 C190 364, 174 366, 168 382 L168 414 L204 414 L204 398 C220 412, 280 410, 282 368 L282 328 Z"
-              fill={palette.pipe}
-              stroke="#000"
-              strokeWidth="3.2"
-              strokeLinejoin="round"
-            />
-            {/* Dark drain throat shadow */}
-            <ellipse cx="259" cy="336" rx="21" ry="6.5" fill="#18181b" />
-
-            {/* Outer Porcelain Bowl Shell (Back silhouette) */}
+            {/* Outer Porcelain Bowl Shell */}
             <path
               d="M148 204 L370 204 C368 286, 330 344, 259 344 C188 344, 150 286, 148 204 Z"
               fill={palette.shell}
@@ -686,18 +707,32 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
               strokeLinejoin="round"
             />
 
-            {/* Inner Cutaway Bowl Cavity (Cross-Section Back Wall) */}
+            {/* Cutaway S-Trap Drain Pipe painted ABOVE pedestal/bowl seam so it connects cleanly! */}
+            <path
+              d="M236 326 L236 368 C236 396, 206 402, 196 376 C190 364, 174 366, 168 382 L168 414 L204 414 L204 398 C220 412, 280 410, 282 368 L282 326 Z"
+              fill={palette.pipe}
+              stroke="#000"
+              strokeWidth="3.2"
+              strokeLinejoin="round"
+            />
+
+            {/* Inner Cutaway Bowl Cavity (connects smoothly into S-trap throat) */}
             <path
               d="M162 206 C166 280, 198 330, 236 330 L282 330 C320 330, 350 280, 354 206 Z"
               fill={palette.cavity}
             />
+            {/* Dark drain throat cleanly visible at the bottom opening */}
+            <ellipse cx="259" cy="331" rx="23" ry="6" fill="#18181b" />
 
-            {/* Water-level gauge ticks painted on cutaway glass */}
-            <g stroke="#000" strokeWidth="1.6" opacity="0.32">
-              <line x1="172" y1="224" x2="186" y2="224" />
-              <line x1="175" y1="248" x2="189" y2="248" />
-              <line x1="180" y1="274" x2="192" y2="274" />
-            </g>
+            {/* Tokyo Cyber Bidet smart control keypad mounted on the side of the seat */}
+            {bowlStyle === "bidet" && (
+              <g transform="translate(342 214)">
+                <rect x="0" y="0" width="44" height="24" rx="4" fill="#000" stroke="#000" strokeWidth="2" />
+                <circle cx="11" cy="12" r="4.5" fill="#4cc9f0" />
+                <circle cx="23" cy="12" r="4.5" fill="#ff77a8" />
+                <circle cx="34" cy="12" r="3.5" fill="#52e5a8" />
+              </g>
+            )}
           </svg>
 
           {/* LAYER 2: Back Water Body Canvas */}
@@ -754,31 +789,46 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
                     willChange: "transform",
                   }}
                 >
-                  <PooSprite type={poo.pooType} garnish={poo.garnish} size={50} />
-                  {isLocked && (
-                    <span
-                      style={{
-                        position: "absolute",
-                        top: -3,
-                        right: -3,
-                        width: 17,
-                        height: 17,
-                        borderRadius: 4,
-                        background: "#ffdc58",
-                        border: "2px solid #000",
-                        fontSize: 9,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        lineHeight: 1,
-                      }}
-                    >
-                      🔒
-                    </span>
-                  )}
+                  <PooSprite type={poo.pooType} garnish={poo.garnish} size={50} locked={isLocked} />
                 </button>
               );
             })}
+
+            {/* Scaled Flush Button inside 520x440 layer so it NEVER overflows the tank border on 375px mobile */}
+            {interactive && (
+              <button
+                type="button"
+                data-flush-handle="true"
+                onClick={runFlush}
+                title={t.flushHandleCta}
+                aria-label={t.flushHandleCta}
+                className="neo-snap-sm"
+                style={{
+                  position: "absolute",
+                  left: 36,
+                  top: bowlStyle === "squat" ? 116 : 122,
+                  width: 98,
+                  height: 28,
+                  borderRadius: 5,
+                  border: "2.5px solid #000",
+                  background: isLeverDown ? "#52e5a8" : "#ffdc58",
+                  color: "#000",
+                  fontFamily: "var(--font-mono)",
+                  fontSize: "12px",
+                  fontWeight: 900,
+                  cursor: "pointer",
+                  pointerEvents: "auto",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 4,
+                  zIndex: 20,
+                }}
+              >
+                <span>{isLeverDown ? "⏳" : "🌀"}</span>
+                <span>{t.flushShort}</span>
+              </button>
+            )}
           </div>
 
           {/* LAYER 4: Front Translucent Water + Thick Wave Crest + Splashes + Vortex Wind */}
@@ -841,47 +891,20 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
               </g>
             )}
 
-            {/* Side-mounted Flush Lever (animated rotation!) */}
-            <g
-              style={{
-                transformOrigin: "108px 134px",
-                transform: isLeverDown ? "rotate(38deg)" : "rotate(0deg)",
-                transition: "transform 180ms cubic-bezier(0.2, 1.3, 0.3, 1)",
-              }}
-            >
-              <rect x="102" y="128" width="44" height="12" rx="3" fill={palette.accent} stroke="#000" strokeWidth="3" />
-              <circle cx="108" cy="134" r="7.5" fill="#fff" stroke="#000" strokeWidth="3" />
-            </g>
+            {/* Subtle animated flush pivot pin on tank side */}
+            {bowlStyle !== "squat" && (
+              <g
+                style={{
+                  transformOrigin: "148px 136px",
+                  transform: isLeverDown ? "rotate(35deg)" : "rotate(0deg)",
+                  transition: "transform 180ms cubic-bezier(0.2, 1.3, 0.3, 1)",
+                }}
+              >
+                <rect x="144" y="131" width="16" height="9" rx="2" fill={palette.accent} stroke="#000" strokeWidth="2.8" />
+                <circle cx="148" cy="135.5" r="5" fill="#fff" stroke="#000" strokeWidth="2.5" />
+              </g>
+            )}
           </svg>
-
-          {/* Clickable Flush Handle Button Overlay on Tank */}
-          {interactive && (
-            <button
-              type="button"
-              data-flush-handle="true"
-              onClick={runFlush}
-              title={t.flushHandleCta}
-              aria-label={t.flushHandleCta}
-              className="neo-snap-sm"
-              style={{
-                position: "absolute",
-                left: "16%",
-                top: "27%",
-                padding: "3px 7px",
-                borderRadius: 5,
-                border: "2px solid #000",
-                background: "#ffdc58",
-                color: "#000",
-                fontFamily: "var(--font-mono)",
-                fontSize: "10px",
-                fontWeight: 900,
-                cursor: "pointer",
-                zIndex: 20,
-              }}
-            >
-              {isLeverDown ? "🌀..." : `🌀 ${t.flushShort}`}
-            </button>
-          )}
 
           {/* Floating Hover Label Bar */}
           {hoveredPoo && (

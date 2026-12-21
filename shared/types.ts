@@ -30,6 +30,8 @@ export interface ToiletPublic {
   pooCount: number;
   unlockState: UnlockState;
   createdAt: number;
+  lastActiveAt: number;
+  expiresAt: number;
 }
 
 export type PooVisibility = "readable" | "time_locked" | "owner_only";

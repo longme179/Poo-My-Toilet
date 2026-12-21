@@ -37,13 +37,17 @@ export function OwnerKeySheet({
   onDeleted,
   onLogout,
 }: OwnerKeySheetProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [pinInput, setPinInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const goldenLink = ownerToken ? `${shareUrl}#key=${ownerToken}` : null;
+  const expiryDateText = new Date(toilet.expiresAt).toLocaleDateString(
+    lang === "vi" ? "vi-VN" : "en-US",
+    { year: "numeric", month: "short", day: "numeric" },
+  );
 
   const copyText = async (value: string) => {
     try {
@@ -164,19 +168,29 @@ export function OwnerKeySheet({
           </NeoButton>
 
           {goldenLink && (
-            <div className="rounded-base border-2 border-dashed border-border bg-accent-alt/35 p-3">
-              <span className="mb-1 block font-mono text-xs font-bold uppercase">
+            <div className="rounded-base border-2 border-dashed border-black bg-[#fff3b0] p-3 text-black">
+              <span className="mb-1 block font-mono text-xs font-black uppercase text-black">
                 {t.goldenLinkLabel}
               </span>
-              <p className="m-0 mb-2 text-xs font-semibold text-muted-foreground">{t.goldenKeyWarn}</p>
+              <p className="m-0 mb-2 text-xs font-bold text-neutral-800">{t.goldenKeyWarn}</p>
               <div className="flex gap-2">
-                <NeoInput readOnly value={goldenLink} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" />
-                <NeoButton variant="neutral" size="sm" onClick={() => copyText(goldenLink)}>
+                <NeoInput
+                  readOnly
+                  value={goldenLink}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="!bg-white !text-black font-mono text-xs"
+                />
+                <NeoButton variant="accent" size="sm" onClick={() => copyText(goldenLink)}>
                   {t.copyBtn}
                 </NeoButton>
               </div>
             </div>
           )}
+
+          {/* Auto-expiry transparency notice */}
+          <div className="rounded-base border-2 border-border bg-background px-3 py-2 text-xs font-bold text-muted-foreground">
+            ⏳ {t.autoExpiryStatus(expiryDateText)}
+          </div>
 
           <div className="rounded-base border-2 border-border bg-background p-3">
             <span className="mb-1.5 block font-mono text-xs font-bold uppercase text-muted-foreground">
@@ -213,10 +227,38 @@ export function OwnerKeySheet({
             <NeoButton variant="neutral" size="sm" onClick={onLogout} disabled={busy}>
               {t.previewVisitorCta}
             </NeoButton>
-            <NeoButton variant="danger" size="sm" onClick={handleDelete} disabled={busy}>
-              {confirmDelete ? t.deleteToiletConfirm : t.deleteToiletBtn}
-            </NeoButton>
+            {!confirmDelete && (
+              <NeoButton
+                variant="danger"
+                size="sm"
+                onClick={() => setConfirmDelete(true)}
+                disabled={busy}
+              >
+                {t.deleteToiletBtn}
+              </NeoButton>
+            )}
           </div>
+
+          {/* Separate 2-button confirmation panel prevents accidental double-tap deletion */}
+          {confirmDelete && (
+            <div className="rounded-base border-2 border-black bg-[#ffe3e3] p-3 text-black">
+              <p className="m-0 mb-2.5 text-xs sm:text-sm font-black">{t.deleteToiletConfirm}</p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <NeoButton
+                  variant="neutral"
+                  size="sm"
+                  className="!bg-white !text-black"
+                  disabled={busy}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  {t.cancelBtn}
+                </NeoButton>
+                <NeoButton variant="danger" size="sm" disabled={busy} onClick={handleDelete}>
+                  {t.confirmDeleteBtn}
+                </NeoButton>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex flex-col gap-3">

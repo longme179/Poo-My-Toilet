@@ -17,7 +17,7 @@ export function Toast({ message, onDone }: ToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 left-1/2 z-[90] -translate-x-1/2 max-w-[calc(100vw-24px)] rounded-base border-2 border-border bg-accent-alt px-4 py-2.5 text-center font-mono text-xs sm:text-sm font-bold text-black shadow-shadow"
+      className="fixed top-12 left-1/2 z-[90] -translate-x-1/2 max-w-[calc(100vw-24px)] rounded-base border-2 border-border bg-accent-alt px-4 py-2 text-center font-mono text-xs sm:text-sm font-bold text-black shadow-shadow"
     >
       {message}
     </div>

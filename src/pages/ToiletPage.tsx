@@ -343,6 +343,7 @@ export function ToiletPage({
       <ToiletPaperModal
         poo={selectedPoo}
         toilet={toilet}
+        shareUrl={shareUrl}
         onClose={() => setSelectedPoo(null)}
         onFlushPoo={handleFlushSinglePoo}
         onSavedCard={() => onToast(t.cardSavedToast)}

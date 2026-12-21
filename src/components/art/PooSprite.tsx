@@ -4,6 +4,7 @@ interface PooSpriteProps {
   type: PooType;
   garnish?: GarnishType;
   size?: number;
+  locked?: boolean;
   className?: string;
 }
 
@@ -179,12 +180,18 @@ function renderFace(type: PooType) {
   );
 }
 
-export function PooSprite({ type, garnish = "none", size = 64, className }: PooSpriteProps) {
+export function PooSprite({
+  type,
+  garnish = "none",
+  size = 64,
+  locked = false,
+  className,
+}: PooSpriteProps) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 68 68"
+      viewBox="4 6 60 58"
       className={className}
       aria-hidden="true"
     >
@@ -282,6 +289,30 @@ export function PooSprite({ type, garnish = "none", size = 64, className }: PooS
 
       {renderFace(type)}
       {renderGarnish(garnish)}
+
+      {/* Vector padlock anchored tightly onto the poo silhouette so it NEVER detaches during rotation */}
+      {locked && (
+        <g transform="translate(41 40)">
+          <path
+            d="M5 9 V5.5 A4.5 4.5 0 0 1 14 5.5 V9"
+            fill="none"
+            stroke="#000000"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+          <rect
+            x="2"
+            y="8.5"
+            width="15"
+            height="12.5"
+            rx="2.5"
+            fill="#ffdc58"
+            stroke="#000000"
+            strokeWidth="2.5"
+          />
+          <circle cx="9.5" cy="14.5" r="2" fill="#000000" />
+        </g>
+      )}
     </svg>
   );
 }

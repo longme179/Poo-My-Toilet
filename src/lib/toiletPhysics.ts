@@ -759,9 +759,9 @@ export class ToiletPhysicsEngine {
       }
     }
 
-    // Clamp water inside cutaway height
+    // Clamp water strictly inside cutaway rim so wave spikes NEVER poke above the seat!
     for (let i = 0; i < this.waterCols.length; i++) {
-      this.waterCols[i].y = Math.max(BOWL_RIM_Y - 12, Math.min(BOWL_BOTTOM_Y + 6, this.waterCols[i].y));
+      this.waterCols[i].y = Math.max(BOWL_RIM_Y + 6, Math.min(BOWL_BOTTOM_Y + 4, this.waterCols[i].y));
     }
 
     // Update splash droplets

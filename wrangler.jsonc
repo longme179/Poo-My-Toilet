@@ -27,5 +27,8 @@
       "database_name": "poomytoilet-db",
       "database_id": "759469fc-63f0-4364-98b5-b71e1fb3a0fd"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  }
 }

@@ -99,6 +99,7 @@ function AppInner() {
                 setFreshCreate({ slug, ownerToken });
                 navigate(`/t/${slug}`);
               }}
+              onToast={showToast}
               onNavigate={navigate}
             />
           )}
