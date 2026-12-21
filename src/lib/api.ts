@@ -5,6 +5,7 @@ import type {
   CreateToiletResponse,
   DropPooRequest,
   DropPooResponse,
+  MyToiletResponse,
   PooListResponse,
   ToiletPublic,
   UpdateToiletRequest,
@@ -14,12 +15,14 @@ export class ApiError extends Error {
   status: number;
   code: string;
   retryAfterSec?: number;
+  existingSlug?: string;
 
   constructor(status: number, body: ApiErrorBody) {
     super(body.error);
     this.status = status;
     this.code = body.code;
     this.retryAfterSec = body.retryAfterSec;
+    this.existingSlug = body.existingSlug;
   }
 }
 
@@ -46,6 +49,8 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  getMyToilet: () => requestJson<MyToiletResponse>("/api/me/toilet"),
+
   createToilet: (payload: CreateToiletRequest) =>
     requestJson<CreateToiletResponse>("/api/toilets", {
       method: "POST",

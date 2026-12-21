@@ -72,6 +72,30 @@
   --grid-line: rgba(163, 230, 53, 0.14);
 }
 
+.theme-vaporwave {
+  --background: #fce7f3;
+  --secondary-background: #ffffff;
+  --foreground: #000000;
+  --muted-foreground: #581c87;
+  --main: #67e8f9;
+  --main-foreground: #000000;
+  --accent-alt: #ffdc58;
+  --accent-pink: #f472b6;
+  --grid-line: rgba(192, 132, 252, 0.22);
+}
+
+.theme-checker {
+  --background: #fffbeb;
+  --secondary-background: #ffffff;
+  --foreground: #000000;
+  --muted-foreground: #44403c;
+  --main: #facc15;
+  --main-foreground: #000000;
+  --accent-alt: #ff8a5b;
+  --accent-pink: #ff5c8a;
+  --grid-line: rgba(0, 0, 0, 0.12);
+}
+
 @theme inline {
   --color-main: var(--main);
   --color-background: var(--background);

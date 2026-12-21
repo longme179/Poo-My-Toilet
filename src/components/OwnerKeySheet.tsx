@@ -122,6 +122,21 @@ export function OwnerKeySheet({
     }
   };
 
+  const handleDeviceUnlock = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.authOwner(toilet.slug, { useDevice: true });
+      onToiletChanged(res.toilet);
+      onToast(t.pinSuccessToast);
+      onClose();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Device not recognized");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleQuickSavedKey = async () => {
     if (!ownerToken) return;
     setBusy(true);
@@ -262,8 +277,11 @@ export function OwnerKeySheet({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
+          <NeoButton variant="accent" fullWidth disabled={busy} onClick={handleDeviceUnlock}>
+            {t.deviceAutoUnlockBtn}
+          </NeoButton>
           {ownerToken && (
-            <NeoButton variant="accent" fullWidth disabled={busy} onClick={handleQuickSavedKey}>
+            <NeoButton variant="default" fullWidth disabled={busy} onClick={handleQuickSavedKey}>
               🔑 {t.pinLoginBtn}
             </NeoButton>
           )}

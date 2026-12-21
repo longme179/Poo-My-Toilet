@@ -22,6 +22,12 @@ export interface TranslationDict {
   createTitle: string;
   freeBadge: string;
   autoExpiryHint: string;
+  onePerIpHint: string;
+  activeToiletBannerTitle: string;
+  activeToiletOpenCta: string;
+  existingToiletCta: string;
+  ipLimitError: string;
+  deviceAutoUnlockBtn: string;
   autoExpiryStatus: (dateText: string) => string;
   demoPooToast: string;
   cancelBtn: string;
@@ -68,6 +74,8 @@ export interface TranslationDict {
   secs: string;
   dropModalTitle: (name: string) => string;
   pickPooStep: string;
+  dropTabPoos: string;
+  dropTabWholesome: string;
   garnishStep: string;
   nicknameLabel: string;
   nicknamePlaceholder: string;
@@ -133,12 +141,18 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     createTitle: "Build Your Throne",
     freeBadge: "FREE",
     autoExpiryHint: "Auto-flushes from database after 30 days of inactivity.",
+    onePerIpHint: "Limit: 1 active toilet per IP/device (delete anytime to make a new one).",
+    activeToiletBannerTitle: "Your Active Toilet (Auto-Logged In)",
+    activeToiletOpenCta: "🚽 Open My Toilet →",
+    existingToiletCta: "🚽 Open My Existing Toilet →",
+    ipLimitError: "Only 1 active toilet is allowed per IP address. Delete your old toilet (or switch off shared Wi-Fi) to build a new one.",
+    deviceAutoUnlockBtn: "📱 Auto-Unlock on This Device",
     autoExpiryStatus: (dateText) => `Auto-flushes if inactive until ${dateText} (visiting or dropping resets the 30-day timer).`,
     demoPooToast: "Demo preview! Install your own toilet below to collect real friend notes.",
     cancelBtn: "Cancel",
     confirmDeleteBtn: "Yes, Delete Forever",
     ownerNameLabel: "Whose toilet is this?",
-    ownerNamePlaceholder: "e.g. Long, Linh, Dave...",
+    ownerNamePlaceholder: "e.g. Long, An, Dave...",
     bowlLabel: "Toilet Bowl",
     topperLabel: "Tank Topper",
     backdropLabel: "Bathroom Vibe",
@@ -147,7 +161,7 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     clogGoalLabel: "Poos needed to unclog",
     pinLabel: "Recovery PIN (Optional)",
     pinPlaceholder: "4-16 chars (optional)",
-    pinHint: "We also give you a private Golden Plunger Link right after creation.",
+    pinHint: "This device auto-logs you in without a password! Set a PIN or save your Golden Link for other devices.",
     installToiletCta: "🚽 Install My Toilet!",
     installing: "Installing plumbing...",
     myToiletsTitle: "Your Recent Toilets",
@@ -182,8 +196,10 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     hours: "Hrs",
     mins: "Min",
     secs: "Sec",
-    dropModalTitle: (name) => `Drop a Poo on ${name}'s Toilet`,
-    pickPooStep: "1. Pick your Poo",
+    dropModalTitle: (name) => `Drop Something on ${name}'s Toilet`,
+    pickPooStep: "1. Pick your Drop",
+    dropTabPoos: "💩 Poos",
+    dropTabWholesome: "🌸 Wholesome",
     garnishStep: "2. Optional Garnish",
     nicknameLabel: "Your Nickname",
     nicknamePlaceholder: "Your name or alter ego...",
@@ -233,6 +249,10 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
       bidet: "Tokyo Cyber Bidet",
       squat: "Street Squat",
       outhouse: "Rustic Outhouse",
+      crystal: "Crystal Ice",
+      gaming: "RGB Gaming",
+      sakura_bowl: "Sakura Ceramic",
+      lava: "Volcanic Lava",
     },
     toppers: {
       duck: "Rubber Duck",
@@ -241,12 +261,18 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
       manga: "Manga Stack",
       candle: "Scented Candle",
       crown: "TP Crown",
+      cat: "Sleepy Cat",
+      bonsai: "Zen Bonsai",
+      trophy: "Gold Trophy",
+      fishbowl: "Goldfish Bowl",
     },
     backdrops: {
       subway: "Mint Tile",
       nightclub: "Neon Stall",
       washlet: "Cozy Hinoki",
       haunted: "Spooky Gas Station",
+      vaporwave: "Vaporwave Sunset",
+      checker: "Retro Checker",
     },
     poos: {
       classic: "Classic Swirl",
@@ -259,6 +285,16 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
       ghost: "Ghost Poop",
       brick: "Brick Loaf",
       taco: "3AM Taco",
+      galaxy: "Galaxy Swirl",
+      boba: "Boba Milk Tea",
+      icecream: "Melted Sundae",
+      king: "Royal Turd",
+      rose: "Red Rose",
+      sakura: "Sakura Bloom",
+      sunflower: "Sunflower",
+      soap: "Bubble Soap",
+      ducky: "Mini Ducky",
+      heart: "Love Heart",
     },
     garnishes: {
       none: "Plain",
@@ -267,6 +303,8 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
       crown: "Crown",
       flies: "Flies",
       sparkles: "Sparkles",
+      halo: "Angel Halo",
+      bow: "Cute Bow",
     },
     unlockModes: {
       instant: { title: "⚡ Instant", desc: "Read poos right away" },
@@ -293,12 +331,18 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     createTitle: "Lắp Đặt Bồn Cầu",
     freeBadge: "MIỄN PHÍ",
     autoExpiryHint: "Tự động xả sạch khỏi dữ liệu sau 30 ngày không hoạt động.",
+    onePerIpHint: "Giới hạn: 1 bồn cầu hoạt động / IP & thiết bị (xóa bồn cũ bất kỳ lúc nào để tạo mới).",
+    activeToiletBannerTitle: "Bồn Cầu Của Bạn (Tự Động Đăng Nhập)",
+    activeToiletOpenCta: "🚽 Vào Bồn Cầu Của Tôi →",
+    existingToiletCta: "🚽 Mở Bồn Cầu Đang Có →",
+    ipLimitError: "Mỗi địa chỉ IP chỉ được tạo tối đa 1 bồn cầu đang hoạt động. Xóa bồn cũ (hoặc đổi mạng nếu dùng chung Wi-Fi) để tạo mới.",
+    deviceAutoUnlockBtn: "📱 Tự Mở Khóa Trên Máy Này",
     autoExpiryStatus: (dateText) => `Tự xóa nếu không hoạt động tới ${dateText} (có người ghé thăm hoặc thả cục sẽ gia hạn thêm 30 ngày).`,
     demoPooToast: "Bản xem thử thôi! Lắp bồn cầu riêng bên dưới để rủ bạn bè vào thả cục thật.",
     cancelBtn: "Hủy bỏ",
     confirmDeleteBtn: "Xác nhận xóa vĩnh viễn",
     ownerNameLabel: "Bồn cầu này của ai?",
-    ownerNamePlaceholder: "VD: Long, Linh, Minh...",
+    ownerNamePlaceholder: "VD: Long, An, Minh...",
     bowlLabel: "Kiểu Bồn Cầu",
     topperLabel: "Đồ Đặt Nắp Két",
     backdropLabel: "Không Gian WC",
@@ -307,7 +351,7 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     clogGoalLabel: "Số cục cần để nghẹt bồn",
     pinLabel: "Mã PIN khôi phục (Tuỳ chọn)",
     pinPlaceholder: "4-16 ký tự để đăng nhập máy khác",
-    pinHint: "Tạo xong bạn sẽ nhận ngay Link Chìa Khóa Vàng riêng tư.",
+    pinHint: "Thiết bị này tự động đăng nhập không cần mật khẩu! Đặt PIN hoặc lưu Link Vàng để mở trên máy khác.",
     installToiletCta: "🚽 Lắp Bồn Cầu Ngay!",
     installing: "Đang nối ống nước...",
     myToiletsTitle: "Bồn Cầu Của Bạn",
@@ -342,8 +386,10 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     hours: "Giờ",
     mins: "Phút",
     secs: "Giây",
-    dropModalTitle: (name) => `Thả Cục Vào Bồn Của ${name}`,
-    pickPooStep: "1. Chọn kiểu cục",
+    dropModalTitle: (name) => `Thả Quà Vào Bồn Của ${name}`,
+    pickPooStep: "1. Chọn vật phẩm thả",
+    dropTabPoos: "💩 Cục Hề",
+    dropTabWholesome: "🌸 Dễ Thương",
     garnishStep: "2. Topping thêm (Tuỳ chọn)",
     nicknameLabel: "Biệt danh của bạn",
     nicknamePlaceholder: "Tên bạn hoặc biệt danh lầy...",
@@ -393,6 +439,10 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
       bidet: "Xịt Đít Tokyo",
       squat: "Bồn Xổm Huyền Thoại",
       outhouse: "Nhà Xí Gỗ Quê",
+      crystal: "Pha Lê Băng",
+      gaming: "Gaming RGB",
+      sakura_bowl: "Gốm Hoa Anh Đào",
+      lava: "Núi Lửa Dung Nham",
     },
     toppers: {
       duck: "Vịt Vàng",
@@ -401,12 +451,18 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
       manga: "Truyện & ĐT",
       candle: "Nến Thơm",
       crown: "Vương Miện Giấy",
+      cat: "Mèo Lười Ngủ",
+      bonsai: "Bonsai Thiền",
+      trophy: "Cúp Vàng",
+      fishbowl: "Bể Cá Vàng",
     },
     backdrops: {
       subway: "Gạch Bạc Hà",
       nightclub: "Bar Đèn Neon",
       washlet: "Gỗ Hinoki Ấm",
       haunted: "WC Trạm Xăng Ma",
+      vaporwave: "Hoàng Hôn Retro",
+      checker: "Cờ Caro B&W",
     },
     poos: {
       classic: "Xoắn Huyền Thoại",
@@ -419,6 +475,16 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
       ghost: "Cục Ma Vô Hình",
       brick: "Gạch Táo Bón",
       taco: "Bún Đậu 3H Sáng",
+      galaxy: "Thiên Hà Vũ Trụ",
+      boba: "Trà Sữa Trân Châu",
+      icecream: "Kem Chảy Ngọt",
+      king: "Vua Phân Hoàng Gia",
+      rose: "Hoa Hồng Đỏ",
+      sakura: "Hoa Anh Đào",
+      sunflower: "Hoa Hướng Dương",
+      soap: "Xà Phòng Bọt",
+      ducky: "Vịt Nhỏ Xinh",
+      heart: "Trái Tim Yêu",
     },
     garnishes: {
       none: "Nguyên bản",
@@ -427,6 +493,8 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
       crown: "Vương Miện",
       flies: "Ruồi Vo Ve",
       sparkles: "Lấp Lánh",
+      halo: "Vòng Thiên Thần",
+      bow: "Nơ Xinh",
     },
     unlockModes: {
       instant: { title: "⚡ Đọc Luôn", desc: "Thả là đọc được ngay" },

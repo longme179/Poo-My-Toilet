@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import {
+  CHAOTIC_POO_TYPES,
   GARNISHES,
   MAX_MESSAGE_LEN,
-  MAX_NAME_LEN,
-  POO_TYPES,
+  MAX_SENDER_NAME_LEN,
+  WHOLESOME_DROP_TYPES,
+  isWholesomeDrop,
   type GarnishType,
   type PooType,
 } from "@shared/catalog";
@@ -23,6 +25,7 @@ interface DropPooModalProps {
 
 export function DropPooModal({ open, slug, ownerName, onClose, onDropped }: DropPooModalProps) {
   const { t } = useI18n();
+  const [dropTab, setDropTab] = useState<"poos" | "wholesome">("poos");
   const [pooType, setPooType] = useState<PooType>("classic");
   const [garnish, setGarnish] = useState<GarnishType>("none");
   const [senderName, setSenderName] = useState("");
@@ -81,13 +84,35 @@ export function DropPooModal({ open, slug, ownerName, onClose, onDropped }: Drop
           aria-hidden="true"
         />
 
-        {/* Step 1: Pick Poo */}
+        {/* Step 1: Pick Poo or Wholesome Drop */}
         <div>
           <span className="mb-2 block font-mono text-xs font-bold uppercase text-muted-foreground">
             {t.pickPooStep}
           </span>
+          <div className="mb-2.5 grid grid-cols-2 gap-2">
+            <NeoButton
+              size="sm"
+              variant={dropTab === "poos" ? "accent" : "neutral"}
+              onClick={() => {
+                setDropTab("poos");
+                if (isWholesomeDrop(pooType)) setPooType("classic");
+              }}
+            >
+              {t.dropTabPoos} ({CHAOTIC_POO_TYPES.length})
+            </NeoButton>
+            <NeoButton
+              size="sm"
+              variant={dropTab === "wholesome" ? "pink" : "neutral"}
+              onClick={() => {
+                setDropTab("wholesome");
+                if (!isWholesomeDrop(pooType)) setPooType("rose");
+              }}
+            >
+              {t.dropTabWholesome} ({WHOLESOME_DROP_TYPES.length})
+            </NeoButton>
+          </div>
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2">
-            {POO_TYPES.map((type) => {
+            {(dropTab === "poos" ? CHAOTIC_POO_TYPES : WHOLESOME_DROP_TYPES).map((type) => {
               const selected = pooType === type;
               return (
                 <button
@@ -142,15 +167,20 @@ export function DropPooModal({ open, slug, ownerName, onClose, onDropped }: Drop
           </label>
           {!isAnonymous && (
             <div>
-              <label
-                className="mb-1.5 block font-mono text-xs font-bold uppercase text-muted-foreground"
-                htmlFor="drop-nickname"
-              >
-                {t.nicknameLabel}
-              </label>
+              <div className="mb-1.5 flex items-baseline justify-between">
+                <label
+                  className="font-mono text-xs font-bold uppercase text-muted-foreground"
+                  htmlFor="drop-nickname"
+                >
+                  {t.nicknameLabel}
+                </label>
+                <span className="font-mono text-xs font-bold text-muted-foreground">
+                  {senderName.length} / {MAX_SENDER_NAME_LEN}
+                </span>
+              </div>
               <NeoInput
                 id="drop-nickname"
-                maxLength={MAX_NAME_LEN}
+                maxLength={MAX_SENDER_NAME_LEN}
                 required
                 placeholder={t.nicknamePlaceholder}
                 value={senderName}

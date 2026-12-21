@@ -10,7 +10,9 @@ import { purgeToiletByOwner, sweepExpiredToilets } from "../worker/lib/expiry";
 const FULL_SCHEMA_SQL =
   readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8") +
   "\n" +
-  readFileSync(new URL("../migrations/0002_auto_expiry.sql", import.meta.url), "utf8");
+  readFileSync(new URL("../migrations/0002_auto_expiry.sql", import.meta.url), "utf8") +
+  "\n" +
+  readFileSync(new URL("../migrations/0003_device_ip_limit.sql", import.meta.url), "utf8");
 
 function createTestDb() {
   const sqlite = new DatabaseSync(":memory:");

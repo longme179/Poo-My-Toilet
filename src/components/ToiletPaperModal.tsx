@@ -35,12 +35,14 @@ export function ToiletPaperModal({
   return (
     <NeoDialog open={Boolean(poo)} onClose={onClose} title={t.poos[poo.pooType]} maxWidthClass="max-w-[440px]">
       <div className="neo-tp-sheet anim-tp-unroll p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <PooSprite type={poo.pooType} garnish={poo.garnish} size={50} />
-            <div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="shrink-0">
+              <PooSprite type={poo.pooType} garnish={poo.garnish} size={50} />
+            </div>
+            <div className="min-w-0 flex-1">
               <div className="text-sm font-black uppercase text-black">{t.poos[poo.pooType]}</div>
-              <div className="font-mono text-[11px] font-bold text-neutral-600">
+              <div className="font-mono text-[11px] font-bold text-neutral-600 break-words">
                 <span>
                   {t.tpFromLabel}: {sender}
                 </span>{" "}

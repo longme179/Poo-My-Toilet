@@ -6,6 +6,7 @@ import { handleDeletePoo, handleDropPoo, handleListPoos } from "./routes/poos";
 import {
   handleCreateToilet,
   handleDeleteToilet,
+  handleGetMyToilet,
   handleGetToilet,
   handleOwnerAuth,
   handleOwnerLogout,
@@ -31,6 +32,11 @@ export default {
       if (pathname.startsWith("/api/")) {
         if (pathname === "/api/health" && method === "GET") {
           return Response.json({ ok: true });
+        }
+
+        // GET /api/me/toilet (passwordless device lookup)
+        if (pathname === "/api/me/toilet" && method === "GET") {
+          return await handleGetMyToilet(request, env);
         }
 
         // POST /api/toilets

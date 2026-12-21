@@ -1,5 +1,5 @@
 import type { BackdropType, BowlStyle, TopperType, UnlockMode } from "@shared/catalog";
-import type { CreateToiletResponse, ToiletPublic } from "@shared/types";
+import type { CreateToiletResponse, MyToiletResponse, ToiletPublic } from "@shared/types";
 import {
   computeExpiresAt,
   computeUnlockState,
@@ -9,8 +9,11 @@ import {
 } from "@shared/validation";
 import {
   buildClearOwnerCookie,
+  buildDeviceCookie,
   buildOwnerCookie,
+  buildPreviewCookie,
   isRequestOwner,
+  readDeviceTokenFromRequest,
   readOwnerTokenFromRequest,
 } from "../lib/auth";
 import {
@@ -22,7 +25,7 @@ import {
   verifyPin,
 } from "../lib/crypto";
 import { purgeToiletByOwner, touchToiletActivity } from "../lib/expiry";
-import { errorJson, json, readBoundedJson } from "../lib/http";
+import { errorJson, getClientIp, json, readBoundedJson } from "../lib/http";
 import { checkRateLimit, cleanupExpiredRateLimits } from "../lib/rateLimit";
 
 export interface ToiletRow {
@@ -40,6 +43,8 @@ export interface ToiletRow {
   pin_hash: string | null;
   created_at: number;
   last_active_at: number;
+  creator_ip_hash: string | null;
+  device_token_hash: string | null;
 }
 
 export function mapToiletPublic(
@@ -101,6 +106,23 @@ export async function countPoos(db: D1Database, slug: string): Promise<number> {
   return Number(row?.cnt ?? 0);
 }
 
+export async function handleGetMyToilet(request: Request, env: Env): Promise<Response> {
+  const deviceToken = readDeviceTokenFromRequest(request);
+  if (!deviceToken) {
+    return json({ toilet: null } satisfies MyToiletResponse);
+  }
+  const deviceHash = await sha256Hex(deviceToken);
+  const row = await env.DB
+    .prepare("SELECT * FROM toilets WHERE device_token_hash = ? ORDER BY created_at DESC LIMIT 1")
+    .bind(deviceHash)
+    .first<ToiletRow>();
+  if (!row) {
+    return json({ toilet: null } satisfies MyToiletResponse);
+  }
+  const pooCount = await countPoos(env.DB, row.slug);
+  return json({ toilet: mapToiletPublic(row, pooCount, true) } satisfies MyToiletResponse);
+}
+
 export async function handleCreateToilet(
   request: Request,
   env: Env,
@@ -126,6 +148,40 @@ export async function handleCreateToilet(
     return errorJson(400, validated.code, validated.error);
   }
   const input = validated.value;
+
+  const ipHash = (await sha256Hex(`pmt-ip:${getClientIp(request)}`)).slice(0, 32);
+  const existingDeviceToken = readDeviceTokenFromRequest(request);
+  const deviceToken = existingDeviceToken ?? generateToken(32);
+  const deviceTokenHash = await sha256Hex(deviceToken);
+
+  // 1. Enforce 1 active toilet per device (return their own slug so UI can open it directly!)
+  if (existingDeviceToken) {
+    const owned = await env.DB
+      .prepare("SELECT slug FROM toilets WHERE device_token_hash = ? LIMIT 1")
+      .bind(deviceTokenHash)
+      .first<{ slug: string }>();
+    if (owned) {
+      return errorJson(
+        409,
+        "TOILET_LIMIT_REACHED",
+        "You already have an active toilet on this device. Delete it first to build a new one!",
+        { existingSlug: owned.slug },
+      );
+    }
+  }
+
+  // 2. Enforce 1 active toilet per IP (never leak another device's slug for shared Wi-Fi privacy!)
+  const existingByIp = await env.DB
+    .prepare("SELECT slug FROM toilets WHERE creator_ip_hash = ? LIMIT 1")
+    .bind(ipHash)
+    .first<{ slug: string }>();
+  if (existingByIp) {
+    return errorJson(
+      409,
+      "IP_TOILET_LIMIT",
+      "Only 1 active toilet is allowed per IP address. Delete your old toilet (or switch off shared Wi-Fi) to create a new one.",
+    );
+  }
 
   const ownerToken = generateToken(32);
   const ownerTokenHash = await sha256Hex(ownerToken);
@@ -153,8 +209,9 @@ export async function handleCreateToilet(
       `INSERT INTO toilets (
         slug, owner_name, bowl_style, topper, backdrop,
         unlock_mode, unlock_at, unlock_count, force_unlocked, is_closed,
-        owner_token_hash, pin_hash, created_at, last_active_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)`,
+        owner_token_hash, pin_hash, created_at, last_active_at,
+        creator_ip_hash, device_token_hash
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       slug,
@@ -169,6 +226,8 @@ export async function handleCreateToilet(
       pinHash,
       nowMs,
       nowMs,
+      ipHash,
+      deviceTokenHash,
     )
     .run();
 
@@ -189,6 +248,8 @@ export async function handleCreateToilet(
     pin_hash: pinHash,
     created_at: nowMs,
     last_active_at: nowMs,
+    creator_ip_hash: ipHash,
+    device_token_hash: deviceTokenHash,
   };
 
   console.log(
@@ -206,9 +267,11 @@ export async function handleCreateToilet(
     toilet: mapToiletPublic(row, 0, true, nowMs),
   };
 
-  return json(payload, 201, {
-    "Set-Cookie": buildOwnerCookie(request, slug, ownerToken),
-  });
+  return json(payload, 201, undefined, [
+    buildOwnerCookie(request, slug, ownerToken),
+    buildDeviceCookie(request, deviceToken),
+    buildPreviewCookie(request, slug, false),
+  ]);
 }
 
 export async function handleGetToilet(
@@ -314,7 +377,8 @@ export async function handleDeleteToilet(
   return json(
     { deleted: true },
     200,
-    { "Set-Cookie": buildClearOwnerCookie(request, slug) },
+    undefined,
+    [buildClearOwnerCookie(request, slug), buildPreviewCookie(request, slug, false)],
   );
 }
 
@@ -332,6 +396,25 @@ export async function handleOwnerAuth(
   const validated = validateAuthPayload(parsed.data);
   if (!validated.ok) return errorJson(400, validated.code, validated.error);
 
+  // Passwordless Device Auto-Unlock path (e.g. exiting Preview-as-Friend on creator's own device)
+  if (validated.value.useDevice) {
+    const deviceToken = readDeviceTokenFromRequest(request);
+    if (!deviceToken || !row.device_token_hash) {
+      return errorJson(401, "DEVICE_NOT_RECOGNIZED", "This device is not linked to this toilet");
+    }
+    const deviceHash = await sha256Hex(deviceToken);
+    if (!constantTimeEqualHex(deviceHash, row.device_token_hash)) {
+      return errorJson(401, "DEVICE_NOT_RECOGNIZED", "This device is not linked to this toilet");
+    }
+    const pooCount = await countPoos(env.DB, slug);
+    return json(
+      { authenticated: true, toilet: mapToiletPublic(row, pooCount, true) },
+      200,
+      undefined,
+      [buildPreviewCookie(request, slug, false)],
+    );
+  }
+
   if (validated.value.ownerToken) {
     const hash = await sha256Hex(validated.value.ownerToken);
     if (!constantTimeEqualHex(hash, row.owner_token_hash)) {
@@ -341,7 +424,8 @@ export async function handleOwnerAuth(
     return json(
       { authenticated: true, toilet: mapToiletPublic(row, pooCount, true) },
       200,
-      { "Set-Cookie": buildOwnerCookie(request, slug, validated.value.ownerToken) },
+      undefined,
+      [buildOwnerCookie(request, slug, validated.value.ownerToken), buildPreviewCookie(request, slug, false)],
     );
   }
 
@@ -380,7 +464,8 @@ export async function handleOwnerAuth(
   return json(
     { authenticated: true, toilet: mapToiletPublic(row, pooCount, true) },
     200,
-    { "Set-Cookie": buildOwnerCookie(request, slug, sessionToken) },
+    undefined,
+    [buildOwnerCookie(request, slug, sessionToken), buildPreviewCookie(request, slug, false)],
   );
 }
 
@@ -400,6 +485,7 @@ export async function handleOwnerLogout(
   return json(
     { authenticated: false },
     200,
-    { "Set-Cookie": buildClearOwnerCookie(request, slug) },
+    undefined,
+    [buildClearOwnerCookie(request, slug), buildPreviewCookie(request, slug, true)],
   );
 }

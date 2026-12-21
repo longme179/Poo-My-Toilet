@@ -5,6 +5,7 @@ export function json(
   data: unknown,
   status = 200,
   extraHeaders?: Record<string, string>,
+  cookies?: string[],
 ): Response {
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
@@ -13,6 +14,11 @@ export function json(
   if (extraHeaders) {
     for (const [k, v] of Object.entries(extraHeaders)) {
       headers.set(k, v);
+    }
+  }
+  if (cookies) {
+    for (const c of cookies) {
+      headers.append("Set-Cookie", c);
     }
   }
   return new Response(JSON.stringify(data), { status, headers });

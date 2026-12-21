@@ -89,6 +89,42 @@ const BOWL_PALETTES: Record<
     accent: "#ffdc58",
     pipe: "#7f4f24",
   },
+  crystal: {
+    tank: "#a5f3fc",
+    tankShade: "#67e8f9",
+    shell: "#cffafe",
+    rim: "#ecfeff",
+    cavity: "#e0f2fe",
+    accent: "#38bdf8",
+    pipe: "#67e8f9",
+  },
+  gaming: {
+    tank: "#27272a",
+    tankShade: "#18181b",
+    shell: "#1f1f23",
+    rim: "#3f3f46",
+    cavity: "#2e294e",
+    accent: "#00f5d4",
+    pipe: "#3f3f46",
+  },
+  sakura_bowl: {
+    tank: "#ffd6e7",
+    tankShade: "#f9a8d4",
+    shell: "#ffe4f0",
+    rim: "#fff5f9",
+    cavity: "#fff0f6",
+    accent: "#86efac",
+    pipe: "#f472b6",
+  },
+  lava: {
+    tank: "#3b3432",
+    tankShade: "#262120",
+    shell: "#443c39",
+    rim: "#574e4a",
+    cavity: "#4a251d",
+    accent: "#ff5a1f",
+    pipe: "#7c2d12",
+  },
 };
 
 function clipInnerBowl(ctx: CanvasRenderingContext2D) {
@@ -166,6 +202,56 @@ function renderSideTopper(topper: TopperType) {
             strokeWidth="2.6"
             strokeLinejoin="round"
           />
+        </g>
+      );
+    case "cat":
+      return (
+        <g transform="translate(46 42)">
+          {/* Sleeping chubby orange tabby loaf */}
+          <path d="M12 56 C10 34, 24 24, 42 26 C58 28, 66 38, 64 56 Z" fill="#ff9f43" stroke="#000" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M18 32 L14 18 L27 25 Z" fill="#ff9f43" stroke="#000" strokeWidth="2.6" strokeLinejoin="round" />
+          <path d="M35 28 L42 16 L47 27 Z" fill="#ff9f43" stroke="#000" strokeWidth="2.6" strokeLinejoin="round" />
+          <path d="M22 39 Q26 42 30 39" fill="none" stroke="#000" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M36 39 Q40 42 44 39" fill="none" stroke="#000" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M62 51 Q74 44 68 34" fill="none" stroke="#ff9f43" strokeWidth="6" strokeLinecap="round" />
+          <path d="M62 51 Q74 44 68 34" fill="none" stroke="#000" strokeWidth="2.4" strokeLinecap="round" />
+          <text x="60" y="20" fontSize="13" fontWeight="900" fill="#000">
+            zZ
+          </text>
+        </g>
+      );
+    case "bonsai":
+      return (
+        <g transform="translate(46 24)">
+          <rect x="16" y="60" width="44" height="14" rx="3" fill="#3b82f6" stroke="#000" strokeWidth="3" />
+          <path d="M38 60 C34 46, 48 42, 42 30" fill="none" stroke="#7c4722" strokeWidth="8" strokeLinecap="round" />
+          <path d="M38 60 C34 46, 48 42, 42 30" fill="none" stroke="#000" strokeWidth="2.5" strokeLinecap="round" />
+          <ellipse cx="26" cy="40" rx="16" ry="10" fill="#52e5a8" stroke="#000" strokeWidth="2.8" />
+          <ellipse cx="46" cy="24" rx="19" ry="12" fill="#22c55e" stroke="#000" strokeWidth="2.8" />
+        </g>
+      );
+    case "trophy":
+      return (
+        <g transform="translate(54 26)">
+          <rect x="16" y="62" width="32" height="10" rx="2" fill="#000" />
+          <rect x="27" y="48" width="10" height="15" fill="#f59e0b" stroke="#000" strokeWidth="2.6" />
+          <path d="M14 14 H50 L44 46 C42 52, 22 52, 20 46 Z" fill="#ffdc58" stroke="#000" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M14 20 C4 20, 4 36, 17 36" fill="none" stroke="#000" strokeWidth="3" />
+          <path d="M50 20 C60 20, 60 36, 47 36" fill="none" stroke="#000" strokeWidth="3" />
+          <text x="32" y="36" textAnchor="middle" fontSize="14" fontWeight="900" fill="#000">
+            #1
+          </text>
+        </g>
+      );
+    case "fishbowl":
+      return (
+        <g transform="translate(50 28)">
+          <circle cx="34" cy="42" r="24" fill="#e0f7ff" stroke="#000" strokeWidth="3" />
+          <path d="M13 46 A22 22 0 0 0 55 46 Z" fill="#7dd3fc" />
+          <ellipse cx="36" cy="46" rx="10" ry="6" fill="#ff7a00" stroke="#000" strokeWidth="2.2" />
+          <path d="M26 46 L18 40 L18 52 Z" fill="#ff7a00" stroke="#000" strokeWidth="2.2" strokeLinejoin="round" />
+          <circle cx="40" cy="44.5" r="2" fill="#000" />
+          <rect x="18" y="16" width="32" height="7" rx="3" fill="#fff" stroke="#000" strokeWidth="2.6" />
         </g>
       );
   }
@@ -671,6 +757,44 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
                     <path d="M84 172 L88 162 L92 172 L102 176 L92 180 L88 190 L84 180 L74 176 Z" />
                   </g>
                 )}
+                {bowlStyle === "crystal" && (
+                  <g stroke="#000" strokeWidth="2" opacity="0.55" fill="none">
+                    <path d="M40 162 L76 196 L124 168" />
+                    <path d="M68 158 L92 216" />
+                  </g>
+                )}
+                {bowlStyle === "gaming" && (
+                  <g>
+                    {/* Racing spoiler wing on tank left edge + RGB strip */}
+                    <path d="M18 104 L4 86 L16 86 L28 98 Z" fill="#ff007a" stroke="#000" strokeWidth="2.6" strokeLinejoin="round" />
+                    <rect x="34" y="168" width="98" height="10" rx="2" fill="#00f5d4" stroke="#000" strokeWidth="2" />
+                    <rect x="66" y="168" width="34" height="10" fill="#ff007a" />
+                    <rect x="100" y="168" width="32" height="10" fill="#fee440" />
+                  </g>
+                )}
+                {bowlStyle === "sakura_bowl" && (
+                  <g transform="translate(86 180)">
+                    {[0, 72, 144, 216, 288].map((deg) => (
+                      <circle
+                        key={deg}
+                        cx={Math.cos((deg * Math.PI) / 180) * 9}
+                        cy={Math.sin((deg * Math.PI) / 180) * 9}
+                        r="6.5"
+                        fill="#ff85b3"
+                        stroke="#000"
+                        strokeWidth="1.8"
+                      />
+                    ))}
+                    <circle cx="0" cy="0" r="4.5" fill="#ffdc58" stroke="#000" strokeWidth="1.6" />
+                  </g>
+                )}
+                {bowlStyle === "lava" && (
+                  <g stroke="#ff5a1f" strokeWidth="3.5" fill="none" strokeLinecap="round">
+                    <path d="M40 166 L64 182 L56 206" />
+                    <path d="M92 162 L114 180 L132 172" />
+                    <path d="M76 194 L106 212" />
+                  </g>
+                )}
                 {/* Pipe connecting tank to pedestal */}
                 <rect x="116" y="224" width="38" height="30" fill={palette.pipe} stroke="#000" strokeWidth="3.5" />
               </g>
@@ -756,7 +880,6 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
           >
             {poos.map((poo) => {
               const label = poo.isAnonymous ? t.anonymousName : poo.senderName;
-              const isLocked = poo.visibility !== "readable";
               return (
                 <button
                   key={poo.id}
@@ -789,7 +912,7 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
                     willChange: "transform",
                   }}
                 >
-                  <PooSprite type={poo.pooType} garnish={poo.garnish} size={50} locked={isLocked} />
+                  <PooSprite type={poo.pooType} garnish={poo.garnish} size={50} />
                 </button>
               );
             })}
@@ -906,7 +1029,7 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
             )}
           </svg>
 
-          {/* Floating Hover Label Bar */}
+          {/* Floating Hover Label Bar (no lock clutter on bowl; handles 100-char names cleanly) */}
           {hoveredPoo && (
             <div
               style={{
@@ -916,9 +1039,8 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
                 pointerEvents: "none",
                 zIndex: 25,
               }}
-              className="rounded-base border-2 border-border bg-accent-alt px-2.5 py-1 font-mono text-xs font-bold text-black shadow-[2px_2px_0_0_#000]"
+              className="max-w-[calc(100%-16px)] truncate rounded-base border-2 border-border bg-accent-alt px-2.5 py-1 font-mono text-xs font-bold text-black shadow-[2px_2px_0_0_#000]"
             >
-              {hoveredPoo.visibility !== "readable" ? "🔒 " : "💩 "}
               {hoveredPoo.isAnonymous ? t.anonymousName : hoveredPoo.senderName} · {t.poos[hoveredPoo.pooType]}
             </div>
           )}

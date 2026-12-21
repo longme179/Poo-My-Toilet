@@ -1,13 +1,30 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import type { CreateToiletResponse, PooListResponse, ToiletPublic } from "@shared/types";
+import type {
+  ApiErrorBody,
+  CreateToiletResponse,
+  MyToiletResponse,
+  PooListResponse,
+  ToiletPublic,
+} from "@shared/types";
 import worker from "../worker/index";
 
 const SCHEMA_SQL =
   readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8") +
   "\n" +
-  readFileSync(new URL("../migrations/0002_auto_expiry.sql", import.meta.url), "utf8");
+  readFileSync(new URL("../migrations/0002_auto_expiry.sql", import.meta.url), "utf8") +
+  "\n" +
+  readFileSync(new URL("../migrations/0003_device_ip_limit.sql", import.meta.url), "utf8");
+
+function getCookiePair(res: Response, namePrefix: string): string {
+  const cookies = res.headers.getSetCookie?.() ?? [res.headers.get("set-cookie") ?? ""];
+  for (const raw of cookies) {
+    const pair = raw.split(";")[0]?.trim() ?? "";
+    if (pair.startsWith(`${namePrefix}=`)) return pair;
+  }
+  return "";
+}
 
 /** Minimal real SQLite-backed D1Database test harness using Node 22 built-in node:sqlite */
 function createTestDb() {
@@ -179,7 +196,7 @@ describe("Worker API end-to-end (real SQLite D1)", () => {
         ip: "198.51.100.3",
         body: {
           pooType: "unicorn",
-          senderName: "Linh",
+          senderName: "An",
           isSecret: false,
           message: "Public birthday wish!",
         },
@@ -453,5 +470,214 @@ describe("Worker API end-to-end (real SQLite D1)", () => {
       )
     ).json()) as PooListResponse;
     expect(page2.items.length).toBe(1);
+  });
+
+  it("enforces 1 active toilet per IP/device, passwordless device auto-login, Preview-as-Friend, wholesome drops, and 100-char nicknames", async () => {
+    const { db } = createTestDb();
+    const env = makeEnv(db);
+    const ctx = makeCtx();
+
+    // 1. Fresh device has no active toilet
+    const emptyMe = (await (
+      await worker.fetch(req("/api/me/toilet", { ip: "198.51.100.80" }), env, ctx)
+    ).json()) as MyToiletResponse;
+    expect(emptyMe.toilet).toBeNull();
+
+    // 2. Create toilet with new skins -> sets both owner & device cookies
+    const createA = await worker.fetch(
+      req("/api/toilets", {
+        method: "POST",
+        ip: "198.51.100.80",
+        body: {
+          ownerName: "Long",
+          bowlStyle: "sakura_bowl",
+          topper: "cat",
+          backdrop: "vaporwave",
+          unlockMode: "instant",
+        },
+      }),
+      env,
+      ctx,
+    );
+    expect(createA.status).toBe(201);
+    const createdA = (await createA.json()) as CreateToiletResponse;
+    const deviceCookie = getCookiePair(createA, "pmt_device");
+    expect(deviceCookie).toContain("pmt_device=");
+
+    // 3. GET /api/me/toilet with device cookie auto-discovers active toilet
+    const foundMe = (await (
+      await worker.fetch(req("/api/me/toilet", { ip: "198.51.100.99", cookie: deviceCookie }), env, ctx)
+    ).json()) as MyToiletResponse;
+    expect(foundMe.toilet?.slug).toBe(createdA.slug);
+    expect(foundMe.toilet?.isOwner).toBe(true);
+
+    // 4. Same device trying to create a 2nd toilet (even on a different IP) -> 409 TOILET_LIMIT_REACHED with existingSlug
+    const dupDevice = await worker.fetch(
+      req("/api/toilets", {
+        method: "POST",
+        ip: "198.51.100.99",
+        cookie: deviceCookie,
+        body: {
+          ownerName: "Second",
+          bowlStyle: "lava",
+          topper: "bonsai",
+          backdrop: "checker",
+          unlockMode: "instant",
+        },
+      }),
+      env,
+      ctx,
+    );
+    expect(dupDevice.status).toBe(409);
+    const dupDeviceBody = (await dupDevice.json()) as ApiErrorBody;
+    expect(dupDeviceBody.code).toBe("TOILET_LIMIT_REACHED");
+    expect(dupDeviceBody.existingSlug).toBe(createdA.slug);
+
+    // 5. Different device on SAME IP -> 409 IP_TOILET_LIMIT and NEVER leaks existingSlug (shared Wi-Fi privacy!)
+    const dupIp = await worker.fetch(
+      req("/api/toilets", {
+        method: "POST",
+        ip: "198.51.100.80",
+        body: {
+          ownerName: "Roommate",
+          bowlStyle: "crystal",
+          topper: "fishbowl",
+          backdrop: "subway",
+          unlockMode: "instant",
+        },
+      }),
+      env,
+      ctx,
+    );
+    expect(dupIp.status).toBe(409);
+    const dupIpBody = (await dupIp.json()) as ApiErrorBody;
+    expect(dupIpBody.code).toBe("IP_TOILET_LIMIT");
+    expect(dupIpBody.existingSlug).toBeUndefined();
+
+    // 6. Wholesome drop + 100-char nickname succeeds; 101-char nickname rejected
+    const name100 = "A".repeat(100);
+    const dropWholesome = await worker.fetch(
+      req(`/api/toilets/${createdA.slug}/poos`, {
+        method: "POST",
+        ip: "198.51.100.81",
+        body: {
+          pooType: "rose",
+          garnish: "halo",
+          senderName: name100,
+          message: "Sending you a fresh rose!",
+        },
+      }),
+      env,
+      ctx,
+    );
+    expect(dropWholesome.status).toBe(201);
+
+    const dropTooLong = await worker.fetch(
+      req(`/api/toilets/${createdA.slug}/poos`, {
+        method: "POST",
+        ip: "198.51.100.82",
+        body: {
+          pooType: "soap",
+          senderName: "B".repeat(101),
+          message: "Too long nickname",
+        },
+      }),
+      env,
+      ctx,
+    );
+    expect(dropTooLong.status).toBe(400);
+
+    // 7. Passwordless Device Auto-Login reads secret notes without PIN or owner cookie!
+    const deviceRead = (await (
+      await worker.fetch(
+        req(`/api/toilets/${createdA.slug}/poos`, { ip: "198.51.100.99", cookie: deviceCookie }),
+        env,
+        ctx,
+      )
+    ).json()) as PooListResponse;
+    expect(deviceRead.isOwner).toBe(true);
+    expect(deviceRead.items[0].senderName).toBe(name100);
+    expect(deviceRead.items[0].visibility).toBe("readable");
+    expect(deviceRead.items[0].message).toBe("Sending you a fresh rose!");
+
+    // 8. Shared Wi-Fi safety: different device on SAME IP does NOT get auto-logged in!
+    const sameIpVisitor = (await (
+      await worker.fetch(req(`/api/toilets/${createdA.slug}/poos`, { ip: "198.51.100.80" }), env, ctx)
+    ).json()) as PooListResponse;
+    expect(sameIpVisitor.isOwner).toBe(false);
+    expect(sameIpVisitor.items[0].visibility).toBe("owner_only");
+    expect(sameIpVisitor.items[0].message).toBeNull();
+
+    // 9. Preview-as-Friend hides owner status even on creator's device; { useDevice: true } restores it without PIN
+    const logoutRes = await worker.fetch(
+      req(`/api/toilets/${createdA.slug}/auth`, { method: "DELETE", cookie: deviceCookie }),
+      env,
+      ctx,
+    );
+    expect(logoutRes.status).toBe(200);
+    const previewCookie = getCookiePair(logoutRes, `pmt_prev_${createdA.slug}`);
+    expect(previewCookie).toBe(`pmt_prev_${createdA.slug}=1`);
+
+    const previewList = (await (
+      await worker.fetch(
+        req(`/api/toilets/${createdA.slug}/poos`, { cookie: `${deviceCookie}; ${previewCookie}` }),
+        env,
+        ctx,
+      )
+    ).json()) as PooListResponse;
+    expect(previewList.isOwner).toBe(false);
+    expect(previewList.items[0].message).toBeNull();
+
+    // Another device cannot abuse { useDevice: true }
+    const strangerUnlock = await worker.fetch(
+      req(`/api/toilets/${createdA.slug}/auth`, {
+        method: "POST",
+        ip: "198.51.100.80",
+        body: { useDevice: true },
+      }),
+      env,
+      ctx,
+    );
+    expect(strangerUnlock.status).toBe(401);
+
+    // Creator's device unlocks in 1 tap via { useDevice: true }
+    const deviceUnlock = await worker.fetch(
+      req(`/api/toilets/${createdA.slug}/auth`, {
+        method: "POST",
+        cookie: `${deviceCookie}; ${previewCookie}`,
+        body: { useDevice: true },
+      }),
+      env,
+      ctx,
+    );
+    expect(deviceUnlock.status).toBe(200);
+    const unlockedPayload = (await deviceUnlock.json()) as { authenticated: boolean; toilet: ToiletPublic };
+    expect(unlockedPayload.toilet.isOwner).toBe(true);
+
+    // 10. Deleting toilet frees both IP and device slot immediately so creating a fresh throne works!
+    const delRes = await worker.fetch(
+      req(`/api/toilets/${createdA.slug}`, { method: "DELETE", cookie: deviceCookie }),
+      env,
+      ctx,
+    );
+    expect(delRes.status).toBe(200);
+
+    const createAfterDel = await worker.fetch(
+      req("/api/toilets", {
+        method: "POST",
+        ip: "198.51.100.80",
+        cookie: deviceCookie,
+        body: {
+          ownerName: "Long v2",
+          bowlStyle: "gaming",
+          topper: "trophy",
+          backdrop: "checker",
+          unlockMode: "instant",
+        },
+      }),
+      env,
+      ctx,
+    );
+    expect(createAfterDel.status).toBe(201);
   });
 });

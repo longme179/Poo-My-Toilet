@@ -4,6 +4,10 @@ export const BOWL_STYLES = [
   "bidet",
   "squat",
   "outhouse",
+  "crystal",
+  "gaming",
+  "sakura_bowl",
+  "lava",
 ] as const;
 export type BowlStyle = (typeof BOWL_STYLES)[number];
 
@@ -14,6 +18,10 @@ export const TOPPERS = [
   "manga",
   "candle",
   "crown",
+  "cat",
+  "bonsai",
+  "trophy",
+  "fishbowl",
 ] as const;
 export type TopperType = (typeof TOPPERS)[number];
 
@@ -22,10 +30,12 @@ export const BACKDROPS = [
   "nightclub",
   "washlet",
   "haunted",
+  "vaporwave",
+  "checker",
 ] as const;
 export type BackdropType = (typeof BACKDROPS)[number];
 
-export const POO_TYPES = [
+export const CHAOTIC_POO_TYPES = [
   "classic",
   "golden",
   "spicy",
@@ -36,8 +46,27 @@ export const POO_TYPES = [
   "ghost",
   "brick",
   "taco",
+  "galaxy",
+  "boba",
+  "icecream",
+  "king",
 ] as const;
+
+export const WHOLESOME_DROP_TYPES = [
+  "rose",
+  "sakura",
+  "sunflower",
+  "soap",
+  "ducky",
+  "heart",
+] as const;
+
+export const POO_TYPES = [...CHAOTIC_POO_TYPES, ...WHOLESOME_DROP_TYPES] as const;
 export type PooType = (typeof POO_TYPES)[number];
+
+export function isWholesomeDrop(type: PooType): boolean {
+  return (WHOLESOME_DROP_TYPES as readonly string[]).includes(type);
+}
 
 export const GARNISHES = [
   "none",
@@ -46,6 +75,8 @@ export const GARNISHES = [
   "crown",
   "flies",
   "sparkles",
+  "halo",
+  "bow",
 ] as const;
 export type GarnishType = (typeof GARNISHES)[number];
 
@@ -55,6 +86,7 @@ export type UnlockMode = (typeof UNLOCK_MODES)[number];
 // shortcut: caps simultaneous physics rigid bodies to 100 per batch for mobile 60fps; upgrade to instanced canvas if >100 needed at once
 export const POOS_PER_PAGE = 100;
 export const MAX_NAME_LEN = 24;
+export const MAX_SENDER_NAME_LEN = 100;
 export const MAX_MESSAGE_LEN = 500;
 export const MIN_CLOG_GOAL = 3;
 export const MAX_CLOG_GOAL = 100;

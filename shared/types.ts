@@ -104,10 +104,16 @@ export interface PooListResponse {
 export interface AuthRequest {
   ownerToken?: string;
   pin?: string;
+  useDevice?: boolean;
+}
+
+export interface MyToiletResponse {
+  toilet: ToiletPublic | null;
 }
 
 export interface ApiErrorBody {
   error: string;
   code: string;
   retryAfterSec?: number;
+  existingSlug?: string;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   BACKDROPS,
   BOWL_STYLES,
@@ -13,7 +13,7 @@ import {
   type TopperType,
   type UnlockMode,
 } from "@shared/catalog";
-import type { PooPublic } from "@shared/types";
+import type { PooPublic, ToiletPublic } from "@shared/types";
 import { ToiletPhysicsStage } from "../components/art/ToiletPhysicsStage";
 import { NeoBadge, NeoButton, NeoCard, NeoInput } from "../components/ui/NeoPrimitives";
 import { useI18n } from "../i18n/useI18n";
@@ -54,8 +54,25 @@ export function HomePage({
   const [pin, setPin] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [existingSlugError, setExistingSlugError] = useState<string | null>(null);
+  const [myToilet, setMyToilet] = useState<ToiletPublic | null>(null);
 
-  const savedToilets = loadSavedToilets();
+  useEffect(() => {
+    let cancelled = false;
+    void api
+      .getMyToilet()
+      .then((res) => {
+        if (!cancelled) setMyToilet(res.toilet);
+      })
+      .catch(() => {
+        // Non-fatal: home page still works without device auto-discovery
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const savedToilets = loadSavedToilets().filter((item) => item.slug !== myToilet?.slug);
 
   // Live side-view physics demo poos on the home customizer
   const previewPoos = useMemo<PooPublic[]>(
@@ -103,6 +120,7 @@ export function HomePage({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setExistingSlugError(null);
     setSubmitting(true);
     try {
       const unlockAt = unlockMode === "date" ? new Date(unlockDateStr).getTime() : null;
@@ -124,7 +142,14 @@ export function HomePage({
       });
       onCreated(res.slug, res.ownerToken);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not install toilet");
+      if (err instanceof ApiError) {
+        if (err.code === "TOILET_LIMIT_REACHED" && err.existingSlug) {
+          setExistingSlugError(err.existingSlug);
+        }
+        setError(err.code === "IP_TOILET_LIMIT" ? t.ipLimitError : err.message);
+      } else {
+        setError("Could not install toilet");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -138,6 +163,30 @@ export function HomePage({
         </h1>
         <p className="m-0 text-sm font-bold text-muted-foreground">{t.tagline}</p>
       </div>
+
+      {/* Passwordless Device Auto-Login Banner for Returning Owners */}
+      {myToilet && (
+        <NeoCard className="!bg-accent-alt !text-black">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="font-mono text-[11px] font-black uppercase tracking-wide opacity-80">
+                👑 {t.activeToiletBannerTitle}
+              </div>
+              <div className="truncate text-base sm:text-lg font-black">
+                {t.toiletTitle(myToilet.ownerName)} · {t.pooCountLabel(myToilet.pooCount)}
+              </div>
+            </div>
+            <NeoButton
+              variant="neutral"
+              size="sm"
+              className="!bg-white !text-black shrink-0"
+              onClick={() => onNavigate(`/t/${myToilet.slug}`)}
+            >
+              {t.activeToiletOpenCta}
+            </NeoButton>
+          </div>
+        </NeoCard>
+      )}
 
       {/* Live interactive 2D cutaway toilet preview */}
       <ToiletPhysicsStage
@@ -331,16 +380,27 @@ export function HomePage({
               role="alert"
               className="rounded-base border-2 border-border bg-danger px-3 py-2 text-xs sm:text-sm font-extrabold text-white"
             >
-              {error}
+              <div>{error}</div>
+              {existingSlugError && (
+                <NeoButton
+                  variant="neutral"
+                  size="sm"
+                  className="mt-2 !bg-white !text-black"
+                  onClick={() => onNavigate(`/t/${existingSlugError}`)}
+                >
+                  {t.existingToiletCta}
+                </NeoButton>
+              )}
             </div>
           )}
 
           <NeoButton type="submit" variant="accent" fullWidth disabled={submitting}>
             {submitting ? t.installing : t.installToiletCta}
           </NeoButton>
-          <p className="m-0 text-center font-mono text-[11px] font-bold text-muted-foreground">
-            ⏳ {t.autoExpiryHint}
-          </p>
+          <div className="flex flex-col gap-0.5 text-center font-mono text-[11px] font-bold text-muted-foreground">
+            <p className="m-0">⏳ {t.autoExpiryHint}</p>
+            <p className="m-0">🔒 {t.onePerIpHint}</p>
+          </div>
         </form>
       </NeoCard>
 

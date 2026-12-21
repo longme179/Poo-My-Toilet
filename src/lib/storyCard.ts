@@ -43,6 +43,24 @@ const BACKDROP_PALETTE: Record<
     ink: "#000000",
     sub: "#3f3f46",
   },
+  vaporwave: {
+    bg: "#fce7f3",
+    grid: "rgba(192,132,252,0.22)",
+    card: "#ffffff",
+    main: "#67e8f9",
+    accent: "#ffdc58",
+    ink: "#000000",
+    sub: "#581c87",
+  },
+  checker: {
+    bg: "#fffbeb",
+    grid: "rgba(0,0,0,0.12)",
+    card: "#ffffff",
+    main: "#facc15",
+    accent: "#ff8a5b",
+    ink: "#000000",
+    sub: "#44403c",
+  },
 };
 
 const MINI_BOWL_FILL: Record<BowlStyle, { tank: string; bowl: string; pipe: string }> = {
@@ -51,6 +69,10 @@ const MINI_BOWL_FILL: Record<BowlStyle, { tank: string; bowl: string; pipe: stri
   bidet: { tank: "#dbe4ff", bowl: "#edf2ff", pipe: "#91a7ff" },
   squat: { tank: "#e6f4ea", bowl: "#f1f8f3", pipe: "#b7d4c0" },
   outhouse: { tank: "#b97a45", bowl: "#c88a55", pipe: "#7f4f24" },
+  crystal: { tank: "#a5f3fc", bowl: "#cffafe", pipe: "#67e8f9" },
+  gaming: { tank: "#27272a", bowl: "#1f1f23", pipe: "#3f3f46" },
+  sakura_bowl: { tank: "#ffd6e7", bowl: "#ffe4f0", pipe: "#f472b6" },
+  lava: { tank: "#3b3432", bowl: "#443c39", pipe: "#7c2d12" },
 };
 
 function drawNeoBox(

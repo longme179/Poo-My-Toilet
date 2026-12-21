@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { POO_TYPES } from "@shared/catalog";
 import {
+  BOWL_BOTTOM_Y,
   BOWL_LEFT_X,
   BOWL_RIGHT_X,
+  BOWL_RIM_Y,
   FLOOR_Y,
   ToiletPhysicsEngine,
 } from "../src/lib/toiletPhysics";
@@ -87,17 +89,17 @@ describe("ToiletPhysicsEngine (2D side-view cutaway + water ripples)", () => {
 
   it("allows heavy stacking to overflow over the rim onto the bathroom floor, then recalls & drains all poos on flush", () => {
     const engine = new ToiletPhysicsEngine({ rng: seededRng(2026) });
-    const many = Array.from({ length: 24 }, (_, idx) => ({
+    const many = Array.from({ length: 28 }, (_, idx) => ({
       id: `poo-${idx}`,
       pooType: POO_TYPES[idx % POO_TYPES.length],
     }));
 
     engine.queueFreshDrop(many, 20);
-    // Step ~6.5 seconds so all 24 poos fall, stack, and overflow onto the floor
-    for (let i = 0; i < 400; i++) engine.step(16.67);
+    // Step ~7 seconds so all 28 poos fall, stack, and overflow onto the floor
+    for (let i = 0; i < 420; i++) engine.step(16.67);
 
     const beforeFlush = engine.getSnapshots();
-    expect(beforeFlush.length).toBe(24);
+    expect(beforeFlush.length).toBe(28);
     const spilled = beforeFlush.filter((s) => s.x > BOWL_RIGHT_X - 4 || s.x < BOWL_LEFT_X + 4);
     expect(spilled.length).toBeGreaterThanOrEqual(1);
     // Spilled poos rest safely on or above the bathroom floor
@@ -119,6 +121,56 @@ describe("ToiletPhysicsEngine (2D side-view cutaway + water ripples)", () => {
     expect(completed).toBe(true);
     expect(engine.flushPhase).toBe("idle");
     expect(engine.getSnapshots().length).toBe(0);
+
+    engine.destroy();
+  });
+
+  it("keeps water simulation smooth and finite under extreme splashes, huge dt spikes, and wholesome drops", () => {
+    const engine = new ToiletPhysicsEngine({ rng: seededRng(777) });
+    engine.queueFreshDrop(
+      [
+        { id: "w-rose", pooType: "rose" },
+        { id: "w-soap", pooType: "soap" },
+        { id: "w-ducky", pooType: "ducky" },
+        { id: "w-heart", pooType: "heart" },
+        { id: "p-brick", pooType: "brick" },
+        { id: "p-galaxy", pooType: "galaxy" },
+        { id: "p-boba", pooType: "boba" },
+      ],
+      30,
+    );
+
+    let sawBubbles = false;
+    // Hammer with giant tab-resume dt spikes and extreme splashes
+    for (let i = 0; i < 240; i++) {
+      if (i % 6 === 0) {
+        engine.splashAt(BOWL_LEFT_X + 20 + ((i * 19) % 150), i % 12 === 0 ? 35 : -35);
+      }
+      const dt = i === 40 ? 5000 : i === 120 ? 12000 : 16.67;
+      engine.step(dt);
+      if (engine.bubbles.length > 0) sawBubbles = true;
+
+      for (let c = 0; c < engine.waterCols.length; c++) {
+        const col = engine.waterCols[c];
+        expect(Number.isFinite(col.y)).toBe(true);
+        expect(Number.isFinite(col.vy)).toBe(true);
+        expect(col.y).toBeGreaterThanOrEqual(BOWL_RIM_Y + 4);
+        expect(col.y).toBeLessThanOrEqual(BOWL_BOTTOM_Y + 2);
+        if (c > 0) {
+          // Never splits into a vertical water wall!
+          expect(Math.abs(col.y - engine.waterCols[c - 1].y)).toBeLessThan(28);
+        }
+      }
+    }
+
+    expect(sawBubbles).toBe(true);
+    expect(engine.getSnapshots().length).toBe(7);
+
+    // Let water settle and verify calm convergence near waterTargetY
+    for (let i = 0; i < 180; i++) engine.step(16.67);
+    for (const col of engine.waterCols) {
+      expect(Math.abs(col.y - engine.waterTargetY)).toBeLessThan(3);
+    }
 
     engine.destroy();
   });

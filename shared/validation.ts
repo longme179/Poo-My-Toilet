@@ -7,6 +7,7 @@ import {
   MAX_MESSAGE_LEN,
   MAX_NAME_LEN,
   MAX_PIN_LEN,
+  MAX_SENDER_NAME_LEN,
   MAX_UNLOCK_FUTURE_MS,
   MIN_CLOG_GOAL,
   MIN_PIN_LEN,
@@ -226,11 +227,11 @@ export function validateDropPoo(raw: unknown): ValidationResult<Required<Omit<Dr
 
   const isAnonymous = obj.isAnonymous === true;
   const senderName = isAnonymous ? "" : cleanSingleLine(obj.senderName);
-  if (!isAnonymous && (senderName.length < 1 || senderName.length > MAX_NAME_LEN)) {
+  if (!isAnonymous && (senderName.length < 1 || senderName.length > MAX_SENDER_NAME_LEN)) {
     return {
       ok: false,
       code: "INVALID_SENDER_NAME",
-      error: `Nickname must be 1-${MAX_NAME_LEN} characters (or toggle Anonymous)`,
+      error: `Nickname must be 1-${MAX_SENDER_NAME_LEN} characters (or toggle Anonymous)`,
     };
   }
 
@@ -263,6 +264,9 @@ export function validateAuthPayload(raw: unknown): ValidationResult<AuthRequest>
     return { ok: false, code: "INVALID_BODY", error: "Invalid auth payload" };
   }
   const obj = raw as Record<string, unknown>;
+  if (obj.useDevice === true) {
+    return { ok: true, value: { useDevice: true } };
+  }
   const ownerToken = typeof obj.ownerToken === "string" ? obj.ownerToken.trim() : "";
   const pin = typeof obj.pin === "string" ? obj.pin.trim() : "";
 

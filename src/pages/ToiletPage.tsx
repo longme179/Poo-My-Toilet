@@ -270,10 +270,7 @@ export function ToiletPage({
                 >
                   <PooSprite type={poo.pooType} garnish={poo.garnish} size={28} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-extrabold">
-                      {poo.visibility !== "readable" ? "🔒 " : ""}
-                      {name}
-                    </div>
+                    <div className="truncate text-xs font-extrabold">{name}</div>
                     <div className="truncate font-mono text-[10px] font-bold text-muted-foreground">
                       {t.poos[poo.pooType]}
                     </div>

@@ -82,11 +82,21 @@ function buoyancyForPoo(pooType: PooType): number {
   switch (pooType) {
     case "brick":
     case "golden":
+    case "king":
       return 0.28; // Heavy anchor
+    case "ducky":
+      return 0.92; // Buoyant rubber bath ducky floats high!
+    case "soap":
+    case "rose":
+    case "sakura":
+    case "sunflower":
+    case "heart":
+      return 0.85; // Wholesome flowers & soap bob gently near the surface
     case "ghost":
-      return 0.72; // Light, settles softly on top of stack
+      return 0.72; // Light ghost
     case "unicorn":
     case "matcha":
+    case "icecream":
       return 0.58;
     default:
       return 0.48; // Heavy-stacking Plinko/Tetris feel
@@ -136,6 +146,7 @@ export class ToiletPhysicsEngine {
   private spawnCooldownMs = 0;
   private spawnIntervalMs = 150;
   private timeSec = 0;
+  private waterAccumMs = 0;
   private rng: () => number;
   private onSplashEvent?: (strength: number) => void;
 
@@ -338,6 +349,8 @@ export class ToiletPhysicsEngine {
   }
 
   splashAt(worldX: number, strength: number): void {
+    const safeStrength = Number.isFinite(strength) ? Math.max(-12, Math.min(12, strength)) : 0;
+    if (Math.abs(safeStrength) < 0.2) return;
     const clampedX = Math.max(BOWL_LEFT_X, Math.min(BOWL_RIGHT_X, worldX));
     let closest = 0;
     let bestDist = Infinity;
@@ -354,26 +367,27 @@ export class ToiletPhysicsEngine {
       const idx = closest + offset;
       if (idx < 0 || idx >= this.waterCols.length) continue;
       const weight = 1 - Math.abs(offset) / (radius + 1);
-      this.waterCols[idx].vy += strength * weight;
+      const nextVy = this.waterCols[idx].vy + safeStrength * weight;
+      this.waterCols[idx].vy = Math.max(-12, Math.min(12, nextVy));
     }
 
     // Spawn cartoon splash droplets above water
-    const dropCount = Math.min(10, Math.max(3, Math.round(Math.abs(strength) * 0.45)));
+    const dropCount = Math.min(10, Math.max(3, Math.round(Math.abs(safeStrength) * 0.55)));
     const surfaceY = this.waterCols[closest].y;
     for (let i = 0; i < dropCount; i++) {
       if (this.splashes.length > 64) this.splashes.shift();
       this.splashes.push({
         x: clampedX + (this.rng() - 0.5) * 26,
         y: surfaceY - 2,
-        vx: (this.rng() - 0.5) * Math.max(3.5, Math.abs(strength) * 0.35),
-        vy: -(2.8 + this.rng() * Math.min(6.5, Math.abs(strength) * 0.38)),
+        vx: (this.rng() - 0.5) * Math.max(3.2, Math.abs(safeStrength) * 0.42),
+        vy: -(2.6 + this.rng() * Math.min(6.2, Math.abs(safeStrength) * 0.48)),
         r: 2.5 + this.rng() * 3.2,
         life: 1,
       });
     }
 
-    if (Math.abs(strength) >= 6) {
-      this.onSplashEvent?.(Math.abs(strength));
+    if (Math.abs(safeStrength) >= 5) {
+      this.onSplashEvent?.(Math.abs(safeStrength));
     }
   }
 
@@ -519,16 +533,17 @@ export class ToiletPhysicsEngine {
       const inWater = inBowlX && y + 10 > surfaceY && y < BOWL_BOTTOM_Y + 6;
 
       if (inWater && !m.wasInWater) {
-        const impact = Math.max(4, Math.min(24, m.body.velocity.y * 2.3 + Math.abs(m.body.velocity.x) * 0.6));
+        const impact = Math.max(3.5, Math.min(11, m.body.velocity.y * 1.45 + Math.abs(m.body.velocity.x) * 0.4));
         this.splashAt(x, impact);
-        // Spawn a couple rising bubbles
-        for (let b = 0; b < 2; b++) {
-          if (this.bubbles.length < 32) {
+        // Wholesome soap & love bath bombs emit extra shiny bubbles on splash!
+        const bubbleCount = m.pooType === "soap" || m.pooType === "heart" ? 6 : 2;
+        for (let b = 0; b < bubbleCount; b++) {
+          if (this.bubbles.length < 44) {
             this.bubbles.push({
-              x: x + (this.rng() - 0.5) * 18,
-              y: y + 8,
-              vy: -(0.7 + this.rng() * 1.1),
-              r: 2 + this.rng() * 2.8,
+              x: x + (this.rng() - 0.5) * 24,
+              y: y + 6,
+              vy: -(0.7 + this.rng() * 1.2),
+              r: m.pooType === "soap" ? 3 + this.rng() * 3.6 : 2 + this.rng() * 2.8,
               life: 1,
             });
           }
@@ -727,44 +742,88 @@ export class ToiletPhysicsEngine {
   }
 
   private stepWater(dtMs: number): void {
-    const dtScale = dtMs / 16.667;
-    const tension = 0.032;
-    const damping = 0.045;
-    const spread = 0.22;
+    // Fixed-timestep sub-stepping prevents numerical blow-up on slow frames / tab resume
+    const safeDt = Number.isFinite(dtMs) ? Math.max(0, Math.min(50, dtMs)) : 16.667;
+    this.waterAccumMs = Math.min(50, this.waterAccumMs + safeDt);
+    const FIXED_STEP = 16.6667;
+    let substeps = 0;
+    while (this.waterAccumMs >= FIXED_STEP && substeps < 3) {
+      this.stepWaterFixed();
+      this.waterAccumMs -= FIXED_STEP;
+      substeps++;
+    }
+    if (substeps === 0) {
+      // High-refresh displays (>60Hz): still keep particle life smooth at scaled dt
+      this.stepParticles(safeDt / FIXED_STEP);
+    }
+  }
 
-    for (let i = 0; i < this.waterCols.length; i++) {
+  private stepWaterFixed(): void {
+    const n = this.waterCols.length;
+    const tension = 0.024;
+    const damping = 0.072;
+    const spread = 0.07;
+    const maxVy = 12;
+    const minY = BOWL_RIM_Y + 6;
+    const maxY = BOWL_BOTTOM_Y + 2;
+
+    for (let i = 0; i < n; i++) {
       const c = this.waterCols[i];
-      const ambient = Math.sin(this.timeSec * 2.2 + i * 0.36) * 0.035;
+      if (!Number.isFinite(c.y) || !Number.isFinite(c.vy)) {
+        c.y = this.waterTargetY;
+        c.vy = 0;
+      }
+      const ambient = Math.sin(this.timeSec * 2.1 + i * 0.34) * 0.026;
       const disp = this.waterTargetY - c.y;
-      c.vy += (tension * disp - damping * c.vy + ambient) * dtScale;
-      c.y += c.vy * dtScale;
+      c.vy += tension * disp - damping * c.vy + ambient;
+      c.vy = Math.max(-maxVy, Math.min(maxVy, c.vy));
+      c.y += c.vy;
     }
 
-    const leftDeltas = new Float32Array(this.waterCols.length);
-    const rightDeltas = new Float32Array(this.waterCols.length);
-    for (let pass = 0; pass < 4; pass++) {
-      for (let i = 0; i < this.waterCols.length; i++) {
+    // Symmetric 2-pass neighbor coupling into scratch buffers (provably CFL-stable)
+    const deltaVy = new Float32Array(n);
+    const deltaY = new Float32Array(n);
+    for (let pass = 0; pass < 2; pass++) {
+      deltaVy.fill(0);
+      deltaY.fill(0);
+      for (let i = 0; i < n; i++) {
         if (i > 0) {
-          leftDeltas[i] = spread * (this.waterCols[i].y - this.waterCols[i - 1].y);
-          this.waterCols[i - 1].vy += leftDeltas[i];
+          const d = spread * (this.waterCols[i].y - this.waterCols[i - 1].y);
+          deltaVy[i - 1] += d;
+          deltaY[i - 1] += d * 0.25;
         }
-        if (i < this.waterCols.length - 1) {
-          rightDeltas[i] = spread * (this.waterCols[i].y - this.waterCols[i + 1].y);
-          this.waterCols[i + 1].vy += rightDeltas[i];
+        if (i < n - 1) {
+          const d = spread * (this.waterCols[i].y - this.waterCols[i + 1].y);
+          deltaVy[i + 1] += d;
+          deltaY[i + 1] += d * 0.25;
         }
       }
-      for (let i = 0; i < this.waterCols.length; i++) {
-        if (i > 0) this.waterCols[i - 1].y += leftDeltas[i] * 0.35;
-        if (i < this.waterCols.length - 1) this.waterCols[i + 1].y += rightDeltas[i] * 0.35;
+      for (let i = 0; i < n; i++) {
+        const c = this.waterCols[i];
+        c.vy = Math.max(-maxVy, Math.min(maxVy, c.vy + deltaVy[i]));
+        c.y += deltaY[i];
       }
     }
 
-    // Clamp water strictly inside cutaway rim so wave spikes NEVER poke above the seat!
-    for (let i = 0; i < this.waterCols.length; i++) {
-      this.waterCols[i].y = Math.max(BOWL_RIM_Y + 6, Math.min(BOWL_BOTTOM_Y + 4, this.waterCols[i].y));
+    // Hard boundary clamp + velocity damping on rim/floor contact
+    for (let i = 0; i < n; i++) {
+      const c = this.waterCols[i];
+      if (!Number.isFinite(c.y) || !Number.isFinite(c.vy)) {
+        c.y = this.waterTargetY;
+        c.vy = 0;
+      } else if (c.y < minY) {
+        c.y = minY;
+        if (c.vy < 0) c.vy *= -0.2;
+      } else if (c.y > maxY) {
+        c.y = maxY;
+        if (c.vy > 0) c.vy *= -0.2;
+      }
     }
 
-    // Update splash droplets
+    this.stepParticles(1);
+  }
+
+  private stepParticles(dtScale: number): void {
     for (let i = this.splashes.length - 1; i >= 0; i--) {
       const s = this.splashes[i];
       s.x += s.vx * dtScale;
@@ -774,7 +833,6 @@ export class ToiletPhysicsEngine {
       if (s.life <= 0 || s.y > FLOOR_Y) this.splashes.splice(i, 1);
     }
 
-    // Update bubbles
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i];
       b.y += b.vy * dtScale;
@@ -783,7 +841,6 @@ export class ToiletPhysicsEngine {
       if (b.life <= 0 || b.y < this.getWaterSurfaceY(b.x)) this.bubbles.splice(i, 1);
     }
 
-    // Update vortex wind streaks
     for (let i = this.windStreaks.length - 1; i >= 0; i--) {
       this.windStreaks[i].life -= 0.055 * dtScale;
       if (this.windStreaks[i].life <= 0) this.windStreaks.splice(i, 1);
