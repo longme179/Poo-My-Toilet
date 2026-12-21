@@ -148,13 +148,13 @@ export class ToiletPhysicsEngine {
   private timeSec = 0;
   private waterAccumMs = 0;
   private rng: () => number;
-  private onSplashEvent?: (strength: number) => void;
+  private onSplashEvent?: (strength: number, pooType?: PooType) => void;
 
   // Pointer drag state
   private draggedId: string | null = null;
   private dragTarget: { x: number; y: number } | null = null;
 
-  constructor(options?: { rng?: () => number; onSplash?: (strength: number) => void }) {
+  constructor(options?: { rng?: () => number; onSplash?: (strength: number, pooType?: PooType) => void }) {
     this.rng = options?.rng ?? Math.random;
     this.onSplashEvent = options?.onSplash;
     this.engine = Matter.Engine.create({
@@ -348,7 +348,7 @@ export class ToiletPhysicsEngine {
     return true;
   }
 
-  splashAt(worldX: number, strength: number): void {
+  splashAt(worldX: number, strength: number, pooType?: PooType): void {
     const safeStrength = Number.isFinite(strength) ? Math.max(-12, Math.min(12, strength)) : 0;
     if (Math.abs(safeStrength) < 0.2) return;
     const clampedX = Math.max(BOWL_LEFT_X, Math.min(BOWL_RIGHT_X, worldX));
@@ -387,7 +387,7 @@ export class ToiletPhysicsEngine {
     }
 
     if (Math.abs(safeStrength) >= 5) {
-      this.onSplashEvent?.(Math.abs(safeStrength));
+      this.onSplashEvent?.(Math.abs(safeStrength), pooType);
     }
   }
 
@@ -534,7 +534,7 @@ export class ToiletPhysicsEngine {
 
       if (inWater && !m.wasInWater) {
         const impact = Math.max(3.5, Math.min(11, m.body.velocity.y * 1.45 + Math.abs(m.body.velocity.x) * 0.4));
-        this.splashAt(x, impact);
+        this.splashAt(x, impact, m.pooType);
         // Wholesome soap & love bath bombs emit extra shiny bubbles on splash!
         const bubbleCount = m.pooType === "soap" || m.pooType === "heart" ? 6 : 2;
         for (let b = 0; b < bubbleCount; b++) {

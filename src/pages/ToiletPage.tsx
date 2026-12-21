@@ -13,7 +13,7 @@ import { ToiletPaperModal } from "../components/ToiletPaperModal";
 import { NeoBadge, NeoButton, NeoCard } from "../components/ui/NeoPrimitives";
 import { useI18n } from "../i18n/useI18n";
 import { api, ApiError } from "../lib/api";
-import { playFlush, playPaperUnroll, playPlop } from "../lib/sound";
+import { playFlush, playPaperUnroll, playPlop, playWaterTap } from "../lib/sound";
 import { forgetToilet, getSavedOwnerToken, rememberToilet } from "../lib/storage";
 import { downloadInviteStoryCard } from "../lib/storyCard";
 import { NotFoundPage } from "./NotFoundPage";
@@ -119,7 +119,7 @@ export function ToiletPage({
   }, [slug, loadData, onToast, t.pinSuccessToast]);
 
   const handleDropped = (result: DropPooResponse) => {
-    playPlop(sfxEnabled);
+    playPlop(sfxEnabled, result.poo.pooType);
     onToast(t.dropSuccessToast);
     const wasLocked = toilet ? !toilet.unlockState.isUnlocked : false;
     setToilet((prev) =>
@@ -227,7 +227,7 @@ export function ToiletPage({
         poos={poos}
         interactive
         onSelectPoo={handleSelectPoo}
-        onSplashSound={() => playPlop(sfxEnabled)}
+        onSplashSound={(pooType) => (pooType ? playPlop(sfxEnabled, pooType) : playWaterTap(sfxEnabled))}
         onFlushSound={() => playFlush(sfxEnabled)}
       />
 

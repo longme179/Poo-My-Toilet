@@ -18,7 +18,7 @@ import { ToiletPhysicsStage } from "../components/art/ToiletPhysicsStage";
 import { NeoBadge, NeoButton, NeoCard, NeoInput } from "../components/ui/NeoPrimitives";
 import { useI18n } from "../i18n/useI18n";
 import { api, ApiError } from "../lib/api";
-import { playFlush, playPlop } from "../lib/sound";
+import { playFlush, playPlop, playWaterTap } from "../lib/sound";
 import { loadSavedToilets, rememberToilet } from "../lib/storage";
 
 interface HomePageProps {
@@ -195,7 +195,7 @@ export function HomePage({
         pooCount={3}
         poos={previewPoos}
         onSelectPoo={() => onToast(t.demoPooToast)}
-        onSplashSound={() => playPlop(sfxEnabled)}
+        onSplashSound={(pooType) => (pooType ? playPlop(sfxEnabled, pooType) : playWaterTap(sfxEnabled))}
         onFlushSound={() => playFlush(sfxEnabled)}
       />
 

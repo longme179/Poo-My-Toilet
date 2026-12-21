@@ -4,6 +4,7 @@ import { LanguageSheet } from "./components/LanguageSheet";
 import { Toast } from "./components/Toast";
 import { NeoButton, NeoMarquee } from "./components/ui/NeoPrimitives";
 import { I18nProvider, useI18n } from "./i18n/useI18n";
+import { installAutoplayUnlock, syncBgmState } from "./lib/bgm";
 import { loadSfxEnabled, saveSfxEnabled } from "./lib/sound";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -27,6 +28,10 @@ function AppInner() {
   const [freshCreate, setFreshCreate] = useState<{ slug: string; ownerToken: string } | null>(null);
 
   useEffect(() => {
+    return installAutoplayUnlock(() => loadSfxEnabled());
+  }, []);
+
+  useEffect(() => {
     const onPop = () => setPathname(window.location.pathname);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -44,6 +49,7 @@ function AppInner() {
     const next = !sfxEnabled;
     setSfxEnabled(next);
     saveSfxEnabled(next);
+    syncBgmState(next);
     showToast(next ? `🔊 ${t.sfxOn}` : `🔇 ${t.sfxOff}`);
   };
 

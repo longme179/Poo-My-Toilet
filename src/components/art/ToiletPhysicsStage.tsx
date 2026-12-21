@@ -35,7 +35,7 @@ interface ToiletPhysicsStageProps {
   poos: PooPublic[];
   interactive?: boolean;
   onSelectPoo?: (poo: PooPublic) => void;
-  onSplashSound?: () => void;
+  onSplashSound?: (pooType?: PooType) => void;
   onFlushSound?: () => void;
   onFlushRefill?: () => void;
 }
@@ -284,13 +284,21 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
     const [flushPhase, setFlushPhase] = useState<FlushPhase>("idle");
     const [hoveredPooId, setHoveredPooId] = useState<string | null>(null);
 
-    // Track pointer gesture for tap-vs-drag disambiguation
+    // Track pointer gesture for tap-vs-drag disambiguation on poo items
     const gestureRef = useRef<{
       pointerId: number;
       pooId: string | null;
       startX: number;
       startY: number;
       isDragging: boolean;
+    } | null>(null);
+
+    // Track non-capturing touch taps on water so vertical swipes scroll cleanly without splashing
+    const waterTapRef = useRef<{
+      pointerId: number;
+      x: number;
+      clientX: number;
+      clientY: number;
     } | null>(null);
 
     const lastSplashSoundRef = useRef(0);
@@ -323,11 +331,11 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
     // Initialize Matter.js + 1D spring-wave engine & 60fps loop
     useEffect(() => {
       const engine = new ToiletPhysicsEngine({
-        onSplash: () => {
+        onSplash: (_strength, pooType) => {
           const now = performance.now();
           if (now - lastSplashSoundRef.current > 180) {
             lastSplashSoundRef.current = now;
-            onSplashSoundRef.current?.();
+            onSplashSoundRef.current?.(pooType);
           }
         },
       });
@@ -505,6 +513,7 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
         cancelAnimationFrame(rafId);
         engine.destroy();
         engineRef.current = null;
+        prevIdsRef.current = new Set();
       };
     }, []);
 
@@ -588,13 +597,19 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
 
     const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
       if (!interactive || !engineRef.current) return;
+      const targetEl = e.target as HTMLElement;
       // Ignore clicks on the Flush Handle button itself
-      if ((e.target as HTMLElement).closest("[data-flush-handle='true']")) return;
+      if (targetEl.closest("[data-flush-handle='true']")) return;
 
       const { x, y } = toWorldCoords(e);
-      const hitId = engineRef.current.hitTestPoo(x, y);
+      const pooEl = targetEl.closest<HTMLElement>("[data-poo-id]");
+      const directPooId = pooEl?.dataset.pooId ?? null;
+      // On touch screens, ONLY hijack pointer when touching an actual poo button (touch-action: none);
+      // touching air / wall / water lets the mobile browser natively pan-y scroll at 60fps!
+      const hitId = directPooId ?? (e.pointerType === "touch" ? null : engineRef.current.hitTestPoo(x, y));
 
       if (hitId) {
+        waterTapRef.current = null;
         gestureRef.current = {
           pointerId: e.pointerId,
           pooId: hitId,
@@ -604,8 +619,17 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
         };
         e.currentTarget.setPointerCapture(e.pointerId);
       } else if (x >= BOWL_LEFT_X && x <= BOWL_RIGHT_X && y >= BOWL_RIM_Y - 10 && y <= BOWL_BOTTOM_Y) {
-        // Direct tap on water creates interactive ripples!
-        engineRef.current.splashAt(x, 12);
+        if (e.pointerType === "touch") {
+          // Wait for short tap on pointerup so scrolling through water never fires accidental splashes
+          waterTapRef.current = {
+            pointerId: e.pointerId,
+            x,
+            clientX: e.clientX,
+            clientY: e.clientY,
+          };
+        } else {
+          engineRef.current.splashAt(x, 12);
+        }
       }
     };
 
@@ -624,6 +648,14 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
     };
 
     const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+      const tap = waterTapRef.current;
+      if (tap && tap.pointerId === e.pointerId) {
+        waterTapRef.current = null;
+        if (Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) < 8) {
+          engineRef.current?.splashAt(tap.x, 10);
+        }
+      }
+
       const g = gestureRef.current;
       if (!g || g.pointerId !== e.pointerId) return;
       gestureRef.current = null;
@@ -632,6 +664,18 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
       } else if (g.pooId && onSelectPoo) {
         const found = poosRef.current.find((p) => p.id === g.pooId);
         if (found) onSelectPoo(found);
+      }
+    };
+
+    const handlePointerCancel = (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (waterTapRef.current?.pointerId === e.pointerId) {
+        waterTapRef.current = null;
+      }
+      const g = gestureRef.current;
+      if (!g || g.pointerId !== e.pointerId) return;
+      gestureRef.current = null;
+      if (g.isDragging) {
+        engineRef.current?.endDrag();
       }
     };
 
@@ -657,12 +701,12 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
           style={{
             position: "relative",
             width: "100%",
             aspectRatio: `${STAGE_W} / ${STAGE_H}`,
-            touchAction: interactive ? "none" : "auto",
+            touchAction: "pan-y",
             overflow: "hidden",
             userSelect: "none",
           }}
@@ -883,6 +927,7 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
               return (
                 <button
                   key={poo.id}
+                  data-poo-id={poo.id}
                   ref={(node) => {
                     if (node) pooDomRefs.current.set(poo.id, node);
                     else pooDomRefs.current.delete(poo.id);
@@ -907,6 +952,7 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
                     border: "none",
                     background: "transparent",
                     pointerEvents: interactive ? "auto" : "none",
+                    touchAction: interactive ? "none" : "auto",
                     cursor: interactive ? "grab" : "default",
                     opacity: 0,
                     willChange: "transform",
@@ -941,6 +987,7 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
                   fontWeight: 900,
                   cursor: "pointer",
                   pointerEvents: "auto",
+                  touchAction: "manipulation",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",

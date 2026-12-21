@@ -20,9 +20,13 @@ function seededRng(seed = 42) {
 describe("ToiletPhysicsEngine (2D side-view cutaway + water ripples)", () => {
   it("starts empty, rains poos under gravity, and excites water ripples on splash", () => {
     let splashCalls = 0;
+    const splashedTypes: Array<string | undefined> = [];
     const engine = new ToiletPhysicsEngine({
       rng: seededRng(1337),
-      onSplash: () => splashCalls++,
+      onSplash: (_strength, pooType) => {
+        splashCalls++;
+        splashedTypes.push(pooType);
+      },
     });
 
     engine.queueFreshDrop(
@@ -48,6 +52,7 @@ describe("ToiletPhysicsEngine (2D side-view cutaway + water ripples)", () => {
     const snaps = engine.getSnapshots();
     expect(snaps.length).toBe(2);
     expect(splashCalls).toBeGreaterThanOrEqual(1);
+    expect(splashedTypes.some((t) => t === "classic" || t === "brick")).toBe(true);
     expect(maxWaveDelta).toBeGreaterThan(2);
 
     // Both poos settled cleanly inside the bowl above floor with finite coords

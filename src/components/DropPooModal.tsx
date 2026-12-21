@@ -63,7 +63,7 @@ export function DropPooModal({ open, slug, ownerName, onClose, onDropped }: Drop
 
   return (
     <NeoDialog open={open} onClose={onClose} title={t.dropModalTitle(ownerName)}>
-      <div className="mb-4 flex items-center justify-between gap-2 border-b-2 border-border pb-3">
+      <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-border pb-2.5">
         <h3 className="m-0 text-base sm:text-lg font-black uppercase tracking-tight">
           {t.dropModalTitle(ownerName)}
         </h3>
@@ -72,7 +72,7 @@ export function DropPooModal({ open, slug, ownerName, onClose, onDropped }: Drop
         </NeoButton>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <input
           type="text"
           name="website"
@@ -205,6 +205,7 @@ export function DropPooModal({ open, slug, ownerName, onClose, onDropped }: Drop
           </div>
           <NeoTextarea
             id="drop-message"
+            className="min-h-[78px]"
             maxLength={MAX_MESSAGE_LEN}
             required
             placeholder={t.messagePlaceholder}
