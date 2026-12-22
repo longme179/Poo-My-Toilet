@@ -148,7 +148,7 @@ export function HomePage({
         }
         setError(err.code === "IP_TOILET_LIMIT" ? t.ipLimitError : err.message);
       } else {
-        setError("Could not install toilet");
+        setError(t.errorGeneric);
       }
     } finally {
       setSubmitting(false);
@@ -192,6 +192,7 @@ export function HomePage({
       <ToiletPhysicsStage
         bowlStyle={bowlStyle}
         topper={topper}
+        backdrop={backdrop}
         pooCount={3}
         poos={previewPoos}
         onSelectPoo={() => onToast(t.demoPooToast)}

@@ -65,7 +65,7 @@ export function OwnerKeySheet({
       const updated = await api.updateToilet(toilet.slug, { isClosed: !toilet.isClosed });
       onToiletChanged(updated);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Update failed");
+      setError(err instanceof ApiError ? err.message : t.errorGeneric);
     } finally {
       setBusy(false);
     }
@@ -79,7 +79,7 @@ export function OwnerKeySheet({
       onToiletChanged(updated);
       onToast(t.emergencyPlungedToast);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unlock failed");
+      setError(err instanceof ApiError ? err.message : t.errorGeneric);
     } finally {
       setBusy(false);
     }
@@ -96,7 +96,7 @@ export function OwnerKeySheet({
       onToast(t.deletedToast);
       onDeleted();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Delete failed");
+      setError(err instanceof ApiError ? err.message : t.errorGeneric);
       setBusy(false);
     }
   };
@@ -116,7 +116,7 @@ export function OwnerKeySheet({
       onToast(t.pinSuccessToast);
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Sign-in failed");
+      setError(err instanceof ApiError ? err.message : t.errorGeneric);
     } finally {
       setBusy(false);
     }
@@ -131,7 +131,11 @@ export function OwnerKeySheet({
       onToast(t.pinSuccessToast);
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Device not recognized");
+      if (err instanceof ApiError && err.code === "DEVICE_NOT_RECOGNIZED") {
+        setError(t.deviceNotRecognizedError);
+      } else {
+        setError(err instanceof ApiError ? err.message : t.deviceNotRecognizedError);
+      }
     } finally {
       setBusy(false);
     }
@@ -147,7 +151,7 @@ export function OwnerKeySheet({
       onToast(t.pinSuccessToast);
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Key expired");
+      setError(err instanceof ApiError ? err.message : t.errorGeneric);
     } finally {
       setBusy(false);
     }

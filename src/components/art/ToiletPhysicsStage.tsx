@@ -6,7 +6,13 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { getClogTier, type BowlStyle, type PooType, type TopperType } from "@shared/catalog";
+import {
+  getClogTier,
+  type BackdropType,
+  type BowlStyle,
+  type PooType,
+  type TopperType,
+} from "@shared/catalog";
 import type { PooPublic } from "@shared/types";
 import { useI18n } from "../../i18n/useI18n";
 import {
@@ -31,6 +37,7 @@ export interface ToiletPhysicsStageHandle {
 interface ToiletPhysicsStageProps {
   bowlStyle: BowlStyle;
   topper: TopperType;
+  backdrop?: BackdropType;
   pooCount: number;
   poos: PooPublic[];
   interactive?: boolean;
@@ -257,11 +264,107 @@ function renderSideTopper(topper: TopperType) {
   }
 }
 
+function renderWallProp(backdrop: BackdropType) {
+  switch (backdrop) {
+    case "subway":
+      return (
+        <g transform="translate(388 30)" opacity="0.92">
+          {/* Frosted bathroom tile window + tiny sill succulent */}
+          <rect x="0" y="0" width="96" height="72" rx="4" fill="#ecfeff" stroke="#000" strokeWidth="3" />
+          <line x1="48" y1="0" x2="48" y2="72" stroke="#000" strokeWidth="2.5" />
+          <line x1="0" y1="36" x2="96" y2="36" stroke="#000" strokeWidth="2.5" />
+          <path d="M12 24 L28 8 M58 26 L78 8 M16 62 L34 44" stroke="#7de2ff" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
+          <rect x="-6" y="70" width="108" height="9" rx="2" fill="#ffffff" stroke="#000" strokeWidth="2.8" />
+          {/* Tiny sill succulent */}
+          <path d="M68 70 L72 58 L86 58 L90 70 Z" fill="#e07a5f" stroke="#000" strokeWidth="2.2" />
+          <circle cx="79" cy="54" r="6" fill="#52e5a8" stroke="#000" strokeWidth="2" />
+          <circle cx="73" cy="56" r="4.5" fill="#22c55e" stroke="#000" strokeWidth="1.8" />
+          <circle cx="85" cy="56" r="4.5" fill="#22c55e" stroke="#000" strokeWidth="1.8" />
+        </g>
+      );
+    case "nightclub":
+      return (
+        <g transform="translate(388 34)" opacity="0.95">
+          {/* Neon WC Stall Sign */}
+          <rect x="0" y="0" width="94" height="58" rx="6" fill="#18181b" stroke="#000" strokeWidth="3" />
+          <rect x="6" y="6" width="82" height="46" rx="4" fill="none" stroke="#ff6ea9" strokeWidth="2.6" />
+          <text x="47" y="38" textAnchor="middle" fontSize="24" fontWeight="900" fontFamily="monospace" fill="#4cc9f0">
+            WC
+          </text>
+          <circle cx="14" cy="14" r="3" fill="#ffdc58" />
+          <circle cx="80" cy="14" r="3" fill="#ffdc58" />
+        </g>
+      );
+    case "washlet":
+      return (
+        <g transform="translate(384 38)" opacity="0.92">
+          {/* Cozy Hinoki Wood Shelf with rolled spa towel + diffuser */}
+          <rect x="0" y="54" width="102" height="11" rx="3" fill="#c88a55" stroke="#000" strokeWidth="2.8" />
+          {/* Rolled towels */}
+          <rect x="10" y="34" width="44" height="20" rx="6" fill="#fffdf6" stroke="#000" strokeWidth="2.5" />
+          <circle cx="18" cy="44" r="6" fill="#f3ebdc" stroke="#000" strokeWidth="2" />
+          <rect x="14" y="18" width="36" height="16" rx="5" fill="#ffbe3b" stroke="#000" strokeWidth="2.5" />
+          {/* Reed aroma diffuser */}
+          <line x1="76" y1="30" x2="68" y2="8" stroke="#000" strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="80" y1="30" x2="82" y2="6" stroke="#000" strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="84" y1="30" x2="94" y2="10" stroke="#000" strokeWidth="2.2" strokeLinecap="round" />
+          <rect x="68" y="28" width="24" height="26" rx="5" fill="#69db7c" stroke="#000" strokeWidth="2.6" />
+        </g>
+      );
+    case "haunted":
+      return (
+        <g opacity="0.92">
+          {/* Corner cobweb */}
+          <path d="M446 0 Q474 26 520 34 M472 0 Q492 18 520 20 M520 0 L452 54 M520 0 L488 68" fill="none" stroke="#d9f99d" strokeWidth="1.8" opacity="0.55" />
+          {/* Hanging dim cage bulb */}
+          <line x1="428" y1="0" x2="428" y2="44" stroke="#000" strokeWidth="3" />
+          <circle cx="428" cy="64" r="26" fill="#a3e635" opacity="0.18" />
+          <path d="M416 44 H440 L435 54 H421 Z" fill="#3f3f46" stroke="#000" strokeWidth="2.4" />
+          <circle cx="428" cy="64" r="11" fill="#facc15" stroke="#000" strokeWidth="2.6" />
+          <path d="M424 62 Q428 69 432 62" fill="none" stroke="#000" strokeWidth="2" />
+        </g>
+      );
+    case "vaporwave":
+      return (
+        <g transform="translate(388 26)" opacity="0.94">
+          {/* Retro Striped Sunset Arch Window */}
+          <path d="M8 78 V44 A40 40 0 0 1 88 44 V78 Z" fill="#ff85b3" stroke="#000" strokeWidth="3" />
+          <clipPath id="vw-arch-clip">
+            <path d="M10 76 V44 A38 38 0 0 1 86 44 V76 Z" />
+          </clipPath>
+          <g clipPath="url(#vw-arch-clip)">
+            <rect x="8" y="4" width="80" height="24" fill="#ffdc58" />
+            <rect x="8" y="28" width="80" height="18" fill="#ff85b3" />
+            <rect x="8" y="46" width="80" height="16" fill="#c084fc" />
+            <rect x="8" y="62" width="80" height="16" fill="#67e8f9" />
+            {/* Mini sunset stripes */}
+            <circle cx="48" cy="48" r="18" fill="#ffdc58" stroke="#000" strokeWidth="2" />
+            <line x1="28" y1="54" x2="68" y2="54" stroke="#ff85b3" strokeWidth="3" />
+            <line x1="30" y1="60" x2="66" y2="60" stroke="#c084fc" strokeWidth="3" />
+          </g>
+          <rect x="0" y="76" width="96" height="8" rx="2" fill="#ffffff" stroke="#000" strokeWidth="2.8" />
+        </g>
+      );
+    case "checker":
+      return (
+        <g transform="translate(390 30)" opacity="0.94">
+          {/* Pop-Art Framed Bathroom Mirror */}
+          <rect x="4" y="4" width="88" height="72" rx="8" fill="#000" />
+          <rect x="0" y="0" width="88" height="72" rx="8" fill="#facc15" stroke="#000" strokeWidth="3" />
+          <rect x="8" y="8" width="72" height="56" rx="4" fill="#e0f7ff" stroke="#000" strokeWidth="2.5" />
+          <path d="M18 46 L44 16 M34 54 L62 22" stroke="#ffffff" strokeWidth="5" strokeLinecap="round" opacity="0.85" />
+          <path d="M72 16 L75 9 L78 16 L85 19 L78 22 L75 29 L72 22 L65 19 Z" fill="#ff5c8a" stroke="#000" strokeWidth="1.8" />
+        </g>
+      );
+  }
+}
+
 export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhysicsStageProps>(
   function ToiletPhysicsStage(
     {
       bowlStyle,
       topper,
+      backdrop = "subway",
       pooCount,
       poos,
       interactive = true,
@@ -469,6 +572,52 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
           fctx.lineWidth = 3;
           fctx.setLineDash([8, 6]);
           fctx.stroke();
+          fctx.restore();
+        }
+
+        // 5. Celebratory splash petals, hearts, bubbles & Neobrutalist comic stars!
+        for (const f of engine.fxParticles) {
+          fctx.save();
+          fctx.translate(f.x, f.y);
+          fctx.rotate(f.rot);
+          fctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+          fctx.fillStyle = f.color;
+          fctx.strokeStyle = "#000000";
+          fctx.lineWidth = 1.8;
+
+          if (f.kind === "bubble") {
+            fctx.beginPath();
+            fctx.arc(0, 0, f.size * 0.72, 0, Math.PI * 2);
+            fctx.fill();
+            fctx.stroke();
+          } else if (f.kind === "petal") {
+            fctx.beginPath();
+            fctx.ellipse(0, 0, f.size, f.size * 0.52, 0, 0, Math.PI * 2);
+            fctx.fill();
+            fctx.stroke();
+          } else if (f.kind === "heart") {
+            const s = f.size * 0.65;
+            fctx.beginPath();
+            fctx.moveTo(0, s);
+            fctx.bezierCurveTo(-s * 1.4, -s * 0.2, -s * 0.9, -s * 1.2, 0, -s * 0.35);
+            fctx.bezierCurveTo(s * 0.9, -s * 1.2, s * 1.4, -s * 0.2, 0, s);
+            fctx.closePath();
+            fctx.fill();
+            fctx.stroke();
+          } else {
+            fctx.beginPath();
+            for (let k = 0; k < 8; k++) {
+              const rad = k % 2 === 0 ? f.size : f.size * 0.38;
+              const a = (k * Math.PI) / 4;
+              const px = Math.cos(a) * rad;
+              const py = Math.sin(a) * rad;
+              if (k === 0) fctx.moveTo(px, py);
+              else fctx.lineTo(px, py);
+            }
+            fctx.closePath();
+            fctx.fill();
+            fctx.stroke();
+          }
           fctx.restore();
         }
       };
@@ -721,6 +870,35 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
             role="img"
             aria-label={t.bowls[bowlStyle]}
           >
+            {/* Subtle Bathroom Wall Wainscoting Dado Strip & Baseboard */}
+            <line x1="0" y1="202" x2={STAGE_W} y2="202" stroke="#000" strokeWidth="2" opacity="0.2" />
+            <rect x="0" y={FLOOR_Y - 12} width={STAGE_W} height="12" fill={palette.rim} opacity="0.45" />
+            <line x1="0" y1={FLOOR_Y - 12} x2={STAGE_W} y2={FLOOR_Y - 12} stroke="#000" strokeWidth="1.6" opacity="0.25" />
+
+            {/* Theme-Matched Bathroom Wall Prop (Window / Neon Sign / Shelf / Mirror) */}
+            {renderWallProp(backdrop)}
+
+            {/* Wall-Mounted Swaying Toilet Paper Holder */}
+            <g opacity="0.94">
+              <rect x="424" y="138" width="12" height="22" rx="3" fill="#d5e0ea" stroke="#000" strokeWidth="2.6" />
+              <line x1="436" y1="149" x2="478" y2="149" stroke="#000" strokeWidth="3.2" strokeLinecap="round" />
+              {/* Dangling TP tail that gently sways */}
+              <g className="anim-tp-sway">
+                <path
+                  d="M442 158 L466 158 L468 192 L440 192 Z"
+                  fill="#fffdf6"
+                  stroke="#000"
+                  strokeWidth="2.6"
+                  strokeLinejoin="round"
+                />
+                <line x1="442" y1="175" x2="466" y2="175" stroke="#000" strokeWidth="1.8" strokeDasharray="3 3" />
+              </g>
+              {/* Main TP cylinder */}
+              <rect x="438" y="136" width="34" height="26" rx="6" fill="#fffdf6" stroke="#000" strokeWidth="2.8" />
+              <ellipse cx="472" cy="149" rx="5" ry="13" fill="#f3ebdc" stroke="#000" strokeWidth="2.6" />
+              <ellipse cx="472" cy="149" rx="2" ry="4.5" fill="#000" />
+            </g>
+
             {/* Bathroom Floor Tile Strip */}
             <rect x="0" y={FLOOR_Y} width={STAGE_W} height={STAGE_H - FLOOR_Y} fill="#ffffff" />
             <g stroke="#000" strokeWidth="1.5" opacity="0.22">

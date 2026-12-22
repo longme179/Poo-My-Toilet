@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BackdropType } from "@shared/catalog";
+import { AmbientBackdropDecor } from "./components/art/AmbientBackdropDecor";
 import { LanguageSheet } from "./components/LanguageSheet";
 import { Toast } from "./components/Toast";
-import { NeoButton, NeoMarquee } from "./components/ui/NeoPrimitives";
+import { NeoButton } from "./components/ui/NeoPrimitives";
 import { I18nProvider, useI18n } from "./i18n/useI18n";
 import { installAutoplayUnlock, syncBgmState } from "./lib/bgm";
 import { loadSfxEnabled, saveSfxEnabled } from "./lib/sound";
@@ -56,11 +57,10 @@ function AppInner() {
   const route = parseRoute(pathname);
 
   return (
-    <div className={`min-h-[100dvh] w-full neo-grid-bg theme-${backdrop} text-foreground flex flex-col`}>
-      {/* Signature ekmas/neobrutalism-components Marquee ticker */}
-      <NeoMarquee items={t.marqueeItems} />
+    <div className={`relative min-h-[100dvh] w-full overflow-x-clip neo-grid-bg theme-${backdrop} text-foreground flex flex-col`}>
+      <AmbientBackdropDecor backdrop={backdrop} />
 
-      <div className="mx-auto flex w-full max-w-[580px] flex-1 flex-col gap-3.5 px-3.5 pt-3.5 pb-10">
+      <div className="relative z-10 mx-auto flex w-full max-w-[580px] flex-1 flex-col gap-3.5 px-3.5 pt-4 pb-10">
         <header className="flex items-center justify-between gap-2">
           <NeoButton
             variant="neutral"

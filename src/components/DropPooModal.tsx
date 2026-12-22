@@ -55,7 +55,7 @@ export function DropPooModal({ open, slug, ownerName, onClose, onDropped }: Drop
       onDropped(result);
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to drop poo");
+      setError(err instanceof ApiError ? err.message : t.errorGeneric);
     } finally {
       setSubmitting(false);
     }

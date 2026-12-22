@@ -146,6 +146,7 @@ describe("ToiletPhysicsEngine (2D side-view cutaway + water ripples)", () => {
     );
 
     let sawBubbles = false;
+    let sawFxParticles = false;
     // Hammer with giant tab-resume dt spikes and extreme splashes
     for (let i = 0; i < 240; i++) {
       if (i % 6 === 0) {
@@ -154,6 +155,8 @@ describe("ToiletPhysicsEngine (2D side-view cutaway + water ripples)", () => {
       const dt = i === 40 ? 5000 : i === 120 ? 12000 : 16.67;
       engine.step(dt);
       if (engine.bubbles.length > 0) sawBubbles = true;
+      if (engine.fxParticles.length > 0) sawFxParticles = true;
+      expect(engine.fxParticles.length).toBeLessThanOrEqual(48);
 
       for (let c = 0; c < engine.waterCols.length; c++) {
         const col = engine.waterCols[c];
@@ -169,6 +172,7 @@ describe("ToiletPhysicsEngine (2D side-view cutaway + water ripples)", () => {
     }
 
     expect(sawBubbles).toBe(true);
+    expect(sawFxParticles).toBe(true);
     expect(engine.getSnapshots().length).toBe(7);
 
     // Let water settle and verify calm convergence near waterTargetY

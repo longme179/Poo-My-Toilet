@@ -1,5 +1,5 @@
 import Matter from "matter-js";
-import type { PooType } from "@shared/catalog";
+import { isWholesomeDrop, type PooType } from "@shared/catalog";
 
 export const STAGE_W = 520;
 export const STAGE_H = 440;
@@ -44,6 +44,19 @@ export interface WindStreak {
   y: number;
   tx: number;
   ty: number;
+  life: number;
+}
+
+export interface FxParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  rot: number;
+  vrot: number;
+  color: string;
+  kind: "star" | "petal" | "heart" | "bubble";
   life: number;
 }
 
@@ -134,10 +147,12 @@ export class ToiletPhysicsEngine {
   readonly splashes: SplashDrop[] = [];
   readonly bubbles: Bubble[] = [];
   readonly windStreaks: WindStreak[] = [];
+  readonly fxParticles: FxParticle[] = [];
 
   waterTargetY = 248;
   flushPhase: FlushPhase = "idle";
   private flushTimerMs = 0;
+  private idleBubbleTimerMs = 0;
   private onFlushComplete: (() => void) | null = null;
   private drainGate: Matter.Body;
   private drainGateInWorld = true;
@@ -320,6 +335,7 @@ export class ToiletPhysicsEngine {
     // Churn water aggressively!
     this.splashAt(DRAIN_X - 45, 18);
     this.splashAt(DRAIN_X + 45, -16);
+    this.emitSplashFx(DRAIN_X, this.waterTargetY - 8, "soap");
 
     this.flushPhase = hasOutside ? "floor_recall" : "drain_vortex";
     if (this.flushPhase === "drain_vortex") {
@@ -388,6 +404,45 @@ export class ToiletPhysicsEngine {
 
     if (Math.abs(safeStrength) >= 5) {
       this.onSplashEvent?.(Math.abs(safeStrength), pooType);
+    }
+  }
+
+  emitSplashFx(x: number, y: number, pooType?: PooType): void {
+    const wholesome = pooType ? isWholesomeDrop(pooType) : false;
+    const count = wholesome ? 7 : 5;
+    const palette =
+      pooType === "soap"
+        ? ["#7de2ff", "#ffffff", "#ff85b3", "#c4b5fd"]
+        : pooType === "sunflower"
+          ? ["#ffdc58", "#fb923c", "#fde047"]
+          : pooType === "heart" || pooType === "rose" || pooType === "sakura"
+            ? ["#ff6ea9", "#ff85b3", "#ffd6e7", "#ff4d6d"]
+            : pooType === "galaxy" || pooType === "unicorn"
+              ? ["#c084fc", "#67e8f9", "#ff85b3", "#ffdc58"]
+              : ["#ffdc58", "#52e5a8", "#ff77a8", "#7de2ff"];
+
+    for (let i = 0; i < count; i++) {
+      if (this.fxParticles.length >= 48) this.fxParticles.shift();
+      const kind: FxParticle["kind"] =
+        pooType === "soap"
+          ? "bubble"
+          : pooType === "heart"
+            ? "heart"
+            : wholesome && pooType !== "ducky"
+              ? "petal"
+              : "star";
+      this.fxParticles.push({
+        x: x + (this.rng() - 0.5) * 34,
+        y: y + (this.rng() - 0.5) * 10,
+        vx: (this.rng() - 0.5) * (wholesome ? 2.4 : 3.2),
+        vy: -(1.6 + this.rng() * (wholesome ? 2.2 : 2.8)),
+        size: 4.5 + this.rng() * 3.8,
+        rot: this.rng() * Math.PI * 2,
+        vrot: (this.rng() - 0.5) * 0.16,
+        color: palette[Math.floor(this.rng() * palette.length)],
+        kind,
+        life: 1,
+      });
     }
   }
 
@@ -535,6 +590,7 @@ export class ToiletPhysicsEngine {
       if (inWater && !m.wasInWater) {
         const impact = Math.max(3.5, Math.min(11, m.body.velocity.y * 1.45 + Math.abs(m.body.velocity.x) * 0.4));
         this.splashAt(x, impact, m.pooType);
+        this.emitSplashFx(x, surfaceY - 8, m.pooType);
         // Wholesome soap & love bath bombs emit extra shiny bubbles on splash!
         const bubbleCount = m.pooType === "soap" || m.pooType === "heart" ? 6 : 2;
         for (let b = 0; b < bubbleCount; b++) {
@@ -574,7 +630,24 @@ export class ToiletPhysicsEngine {
     // 6. Step Matter.js physics (clamped <= 16.66ms to avoid matter-js delta warning)
     Matter.Engine.update(this.engine, Math.min(16.66, clampedDt));
 
-    // 7. Step 1D spring-wave water + droplets + bubbles + vortex wind streaks
+    // Gentle idle micro-bubble inside bowl water so the tank always feels calmly alive
+    if (this.flushPhase === "idle") {
+      this.idleBubbleTimerMs += clampedDt;
+      if (this.idleBubbleTimerMs >= 950) {
+        this.idleBubbleTimerMs = 0;
+        if (this.bubbles.length < 24) {
+          this.bubbles.push({
+            x: BOWL_LEFT_X + 34 + this.rng() * (BOWL_RIGHT_X - BOWL_LEFT_X - 68),
+            y: BOWL_BOTTOM_Y - 12 - this.rng() * 18,
+            vy: -(0.45 + this.rng() * 0.55),
+            r: 1.8 + this.rng() * 2.2,
+            life: 1,
+          });
+        }
+      }
+    }
+
+    // 7. Step 1D spring-wave water + droplets + bubbles + vortex wind streaks + celebration FX
     this.stepWater(clampedDt);
   }
 
@@ -844,6 +917,17 @@ export class ToiletPhysicsEngine {
     for (let i = this.windStreaks.length - 1; i >= 0; i--) {
       this.windStreaks[i].life -= 0.055 * dtScale;
       if (this.windStreaks[i].life <= 0) this.windStreaks.splice(i, 1);
+    }
+
+    for (let i = this.fxParticles.length - 1; i >= 0; i--) {
+      const f = this.fxParticles[i];
+      const sway = f.kind === "petal" || f.kind === "bubble" ? Math.sin(this.timeSec * 5 + i) * 0.35 : 0;
+      f.x += (f.vx + sway) * dtScale;
+      f.y += f.vy * dtScale;
+      f.vy += (f.kind === "bubble" ? -0.02 : f.kind === "petal" ? 0.035 : 0.09) * dtScale;
+      f.rot += f.vrot * dtScale;
+      f.life -= (f.kind === "petal" || f.kind === "bubble" ? 0.014 : 0.022) * dtScale;
+      if (f.life <= 0 || f.y > FLOOR_Y) this.fxParticles.splice(i, 1);
     }
   }
 }

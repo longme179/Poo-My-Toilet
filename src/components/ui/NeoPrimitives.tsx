@@ -158,19 +158,3 @@ export function NeoDialog({
     </div>
   );
 }
-
-export function NeoMarquee({ items }: { items: string[] }) {
-  const repeated = [...items, ...items, ...items, ...items];
-  return (
-    <div className="w-full overflow-hidden border-y-2 border-border bg-accent-alt text-black py-1.5 select-none">
-      <div className="anim-marquee flex items-center gap-6 font-mono text-xs font-bold uppercase tracking-wider">
-        {repeated.map((text, idx) => (
-          <span key={idx} className="inline-flex items-center gap-6 whitespace-nowrap">
-            <span>{text}</span>
-            <span aria-hidden="true">★</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}

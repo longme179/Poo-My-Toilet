@@ -74,7 +74,7 @@ export function ToiletPage({
         if (err instanceof ApiError && err.status === 404) {
           setNotFound(true);
         } else {
-          onToast(err instanceof Error ? err.message : "Failed to load toilet");
+          onToast(err instanceof Error ? err.message : t.errorGeneric);
         }
       } finally {
         setLoading(false);
@@ -158,11 +158,11 @@ export function ToiletPage({
             void loadData(page);
           })
           .catch((err) => {
-            onToast(err instanceof ApiError ? err.message : "Could not flush");
+            onToast(err instanceof ApiError ? err.message : t.errorGeneric);
           });
       });
     } catch (err) {
-      onToast(err instanceof ApiError ? err.message : "Could not flush");
+      onToast(err instanceof ApiError ? err.message : t.errorGeneric);
     }
   };
 
@@ -190,7 +190,7 @@ export function ToiletPage({
   if (loading) {
     return (
       <NeoCard className="py-10 text-center font-mono text-lg font-black">
-        🚽 LOADING PLUMBING...
+        {t.loadingToilet}
       </NeoCard>
     );
   }
@@ -223,6 +223,7 @@ export function ToiletPage({
         ref={stageRef}
         bowlStyle={toilet.bowlStyle}
         topper={toilet.topper}
+        backdrop={toilet.backdrop}
         pooCount={toilet.pooCount}
         poos={poos}
         interactive
