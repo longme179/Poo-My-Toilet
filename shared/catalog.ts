@@ -8,6 +8,10 @@ export const BOWL_STYLES = [
   "gaming",
   "sakura_bowl",
   "lava",
+  "delft",
+  "marble",
+  "steampunk",
+  "terrazzo",
 ] as const;
 export type BowlStyle = (typeof BOWL_STYLES)[number];
 
@@ -22,6 +26,10 @@ export const TOPPERS = [
   "bonsai",
   "trophy",
   "fishbowl",
+  "ramen",
+  "turntable",
+  "maneki",
+  "terrarium",
 ] as const;
 export type TopperType = (typeof TOPPERS)[number];
 
@@ -32,6 +40,9 @@ export const BACKDROPS = [
   "haunted",
   "vaporwave",
   "checker",
+  "palace",
+  "greenhouse",
+  "arcade",
 ] as const;
 export type BackdropType = (typeof BACKDROPS)[number];
 
@@ -50,6 +61,10 @@ export const CHAOTIC_POO_TYPES = [
   "boba",
   "icecream",
   "king",
+  "ramen_poo",
+  "cyber_poo",
+  "croissant",
+  "sushi",
 ] as const;
 
 export const WHOLESOME_DROP_TYPES = [
@@ -59,6 +74,10 @@ export const WHOLESOME_DROP_TYPES = [
   "soap",
   "ducky",
   "heart",
+  "origami",
+  "bathbomb",
+  "matcha_latte",
+  "clover",
 ] as const;
 
 export const POO_TYPES = [...CHAOTIC_POO_TYPES, ...WHOLESOME_DROP_TYPES] as const;
@@ -77,6 +96,10 @@ export const GARNISHES = [
   "sparkles",
   "halo",
   "bow",
+  "sunglasses",
+  "cherry",
+  "sprout",
+  "ribbon",
 ] as const;
 export type GarnishType = (typeof GARNISHES)[number];
 

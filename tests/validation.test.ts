@@ -1,11 +1,20 @@
+import { existsSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { getClogTier } from "@shared/catalog";
+import {
+  BACKDROPS,
+  BOWL_STYLES,
+  GARNISHES,
+  POO_TYPES,
+  TOPPERS,
+  getClogTier,
+} from "@shared/catalog";
 import {
   computeUnlockState,
   validateAuthPayload,
   validateCreateToilet,
   validateDropPoo,
 } from "@shared/validation";
+import { TRANSLATIONS } from "../src/i18n/translations";
 
 describe("shared/validation", () => {
   const now = 1_700_000_000_000;
@@ -59,7 +68,7 @@ describe("shared/validation", () => {
     const badBowl = validateCreateToilet(
       {
         ownerName: "Long",
-        bowlStyle: "marble",
+        bowlStyle: "invalid_bowl_style",
         topper: "duck",
         backdrop: "subway",
         unlockMode: "instant",
@@ -168,5 +177,34 @@ describe("shared/validation", () => {
     expect(validateAuthPayload({ pin: "9999" }).ok).toBe(true);
     expect(validateAuthPayload({ ownerToken: "a".repeat(32) }).ok).toBe(true);
     expect(validateAuthPayload({ pin: "1" }).ok).toBe(false);
+  });
+
+  it("ensures all catalog assets have WebP textures/backdrops on disk and complete EN/VI translations", () => {
+    for (const b of BOWL_STYLES) {
+      const texPath = new URL(`../public/assets/textures/${b}.webp`, import.meta.url);
+      expect(existsSync(texPath), `Missing texture for bowl: ${b}`).toBe(true);
+      expect(statSync(texPath).size).toBeGreaterThan(500);
+      expect(TRANSLATIONS.en.bowls[b]).toBeTruthy();
+      expect(TRANSLATIONS.vi.bowls[b]).toBeTruthy();
+    }
+    for (const bg of BACKDROPS) {
+      const bgPath = new URL(`../public/assets/backdrops/${bg}.webp`, import.meta.url);
+      expect(existsSync(bgPath), `Missing backdrop for theme: ${bg}`).toBe(true);
+      expect(statSync(bgPath).size).toBeGreaterThan(5000);
+      expect(TRANSLATIONS.en.backdrops[bg]).toBeTruthy();
+      expect(TRANSLATIONS.vi.backdrops[bg]).toBeTruthy();
+    }
+    for (const tp of TOPPERS) {
+      expect(TRANSLATIONS.en.toppers[tp]).toBeTruthy();
+      expect(TRANSLATIONS.vi.toppers[tp]).toBeTruthy();
+    }
+    for (const p of POO_TYPES) {
+      expect(TRANSLATIONS.en.poos[p]).toBeTruthy();
+      expect(TRANSLATIONS.vi.poos[p]).toBeTruthy();
+    }
+    for (const g of GARNISHES) {
+      expect(TRANSLATIONS.en.garnishes[g]).toBeTruthy();
+      expect(TRANSLATIONS.vi.garnishes[g]).toBeTruthy();
+    }
   });
 });

@@ -98,18 +98,25 @@ function buoyancyForPoo(pooType: PooType): number {
     case "king":
       return 0.28; // Heavy anchor
     case "ducky":
-      return 0.92; // Buoyant rubber bath ducky floats high!
+    case "origami":
+      return 0.92; // Buoyant rubber bath ducky & paper crane float high!
     case "soap":
+    case "bathbomb":
     case "rose":
     case "sakura":
     case "sunflower":
     case "heart":
-      return 0.85; // Wholesome flowers & soap bob gently near the surface
+    case "clover":
+      return 0.85; // Wholesome flowers, clover & fizzy bath items bob gently near surface
     case "ghost":
-      return 0.72; // Light ghost
+    case "croissant":
+    case "matcha_latte":
+      return 0.72; // Light floaters
     case "unicorn":
     case "matcha":
     case "icecream":
+    case "sushi":
+    case "cyber_poo":
       return 0.58;
     default:
       return 0.48; // Heavy-stacking Plinko/Tetris feel
@@ -411,24 +418,26 @@ export class ToiletPhysicsEngine {
     const wholesome = pooType ? isWholesomeDrop(pooType) : false;
     const count = wholesome ? 7 : 5;
     const palette =
-      pooType === "soap"
+      pooType === "soap" || pooType === "bathbomb"
         ? ["#7de2ff", "#ffffff", "#ff85b3", "#c4b5fd"]
-        : pooType === "sunflower"
+        : pooType === "sunflower" || pooType === "croissant"
           ? ["#ffdc58", "#fb923c", "#fde047"]
-          : pooType === "heart" || pooType === "rose" || pooType === "sakura"
-            ? ["#ff6ea9", "#ff85b3", "#ffd6e7", "#ff4d6d"]
-            : pooType === "galaxy" || pooType === "unicorn"
-              ? ["#c084fc", "#67e8f9", "#ff85b3", "#ffdc58"]
-              : ["#ffdc58", "#52e5a8", "#ff77a8", "#7de2ff"];
+          : pooType === "clover" || pooType === "matcha_latte"
+            ? ["#52e5a8", "#86efac", "#bef264", "#ffffff"]
+            : pooType === "heart" || pooType === "rose" || pooType === "sakura" || pooType === "origami"
+              ? ["#ff6ea9", "#ff85b3", "#ffd6e7", "#ff4d6d"]
+              : pooType === "galaxy" || pooType === "unicorn" || pooType === "cyber_poo"
+                ? ["#c084fc", "#67e8f9", "#ff85b3", "#ffdc58"]
+                : ["#ffdc58", "#52e5a8", "#ff77a8", "#7de2ff"];
 
     for (let i = 0; i < count; i++) {
       if (this.fxParticles.length >= 48) this.fxParticles.shift();
       const kind: FxParticle["kind"] =
-        pooType === "soap"
+        pooType === "soap" || pooType === "bathbomb"
           ? "bubble"
           : pooType === "heart"
             ? "heart"
-            : wholesome && pooType !== "ducky"
+            : wholesome && pooType !== "ducky" && pooType !== "matcha_latte"
               ? "petal"
               : "star";
       this.fxParticles.push({
@@ -591,8 +600,9 @@ export class ToiletPhysicsEngine {
         const impact = Math.max(3.5, Math.min(11, m.body.velocity.y * 1.45 + Math.abs(m.body.velocity.x) * 0.4));
         this.splashAt(x, impact, m.pooType);
         this.emitSplashFx(x, surfaceY - 8, m.pooType);
-        // Wholesome soap & love bath bombs emit extra shiny bubbles on splash!
-        const bubbleCount = m.pooType === "soap" || m.pooType === "heart" ? 6 : 2;
+        // Wholesome soap, bath bomb & love drops emit extra shiny bubbles on splash!
+        const bubbleCount =
+          m.pooType === "soap" || m.pooType === "bathbomb" || m.pooType === "heart" ? 6 : 2;
         for (let b = 0; b < bubbleCount; b++) {
           if (this.bubbles.length < 44) {
             this.bubbles.push({

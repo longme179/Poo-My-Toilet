@@ -61,6 +61,33 @@ const BACKDROP_PALETTE: Record<
     ink: "#000000",
     sub: "#44403c",
   },
+  palace: {
+    bg: "#faf3e0",
+    grid: "rgba(168,128,42,0.16)",
+    card: "#fffdf7",
+    main: "#f4c430",
+    accent: "#e8b923",
+    ink: "#1c1917",
+    sub: "#57493a",
+  },
+  greenhouse: {
+    bg: "#f5e6d8",
+    grid: "rgba(68,92,66,0.12)",
+    card: "#fffaf5",
+    main: "#65b887",
+    accent: "#f4a261",
+    ink: "#1c1917",
+    sub: "#4d453b",
+  },
+  arcade: {
+    bg: "#141c3d",
+    grid: "rgba(56,189,248,0.18)",
+    card: "#ffffff",
+    main: "#38bdf8",
+    accent: "#ffdc58",
+    ink: "#000000",
+    sub: "#1e293b",
+  },
 };
 
 const MINI_BOWL_FILL: Record<BowlStyle, { tank: string; bowl: string; pipe: string }> = {
@@ -73,6 +100,10 @@ const MINI_BOWL_FILL: Record<BowlStyle, { tank: string; bowl: string; pipe: stri
   gaming: { tank: "#27272a", bowl: "#1f1f23", pipe: "#3f3f46" },
   sakura_bowl: { tank: "#ffd6e7", bowl: "#ffe4f0", pipe: "#f472b6" },
   lava: { tank: "#3b3432", bowl: "#443c39", pipe: "#7c2d12" },
+  delft: { tank: "#eff6ff", bowl: "#ffffff", pipe: "#3b82f6" },
+  marble: { tank: "#f8fafc", bowl: "#ffffff", pipe: "#e8b923" },
+  steampunk: { tank: "#c97b42", bowl: "#d99255", pipe: "#8c4e20" },
+  terrazzo: { tank: "#f5efe4", bowl: "#fffaf0", pipe: "#52e5a8" },
 };
 
 function drawNeoBox(

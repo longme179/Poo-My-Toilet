@@ -104,8 +104,8 @@ export function HomePage({
       },
       {
         id: "demo-3",
-        pooType: "unicorn",
-        garnish: "none",
+        pooType: "bathbomb",
+        garnish: "sprout",
         senderName: "Pal",
         isAnonymous: false,
         isSecret: false,
@@ -283,8 +283,14 @@ export function HomePage({
                   size="sm"
                   variant={bowlStyle === b ? "accent" : "neutral"}
                   onClick={() => setBowlStyle(b)}
+                  className="gap-1.5"
                 >
-                  {t.bowls[b]}
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-3.5 w-3.5 shrink-0 rounded-[3px] border border-black bg-cover bg-center"
+                    style={{ backgroundImage: `url(/assets/textures/${b}.webp)` }}
+                  />
+                  <span>{t.bowls[b]}</span>
                 </NeoButton>
               ))}
             </div>
