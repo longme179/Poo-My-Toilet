@@ -23,6 +23,15 @@ export interface TranslationDict {
   freeBadge: string;
   autoExpiryHint: string;
   onePerIpHint: string;
+  googleSignInCta: string;
+  signInToBuildTitle: string;
+  signInToBuildDesc: string;
+  signOutBtn: string;
+  signedOutToast: string;
+  returnOwnerBtn: string;
+  ownerSignInGooglePrompt: string;
+  webViewWarn: string;
+  authErrorToast: string;
   activeToiletBannerTitle: string;
   activeToiletOpenCta: string;
   existingToiletCta: string;
@@ -144,8 +153,17 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     createTitle: "Build Your Throne",
     freeBadge: "FREE",
     autoExpiryHint: "Auto-flushes from database after 30 days of inactivity.",
-    onePerIpHint: "Limit: 1 active toilet per IP/device (delete anytime to make a new one).",
-    activeToiletBannerTitle: "Your Active Toilet (Auto-Logged In)",
+    onePerIpHint: "Limit: 1 active toilet per Google account (delete anytime to make a new one).",
+    googleSignInCta: "Continue with Google",
+    signInToBuildTitle: "Sign in to Build Your Throne",
+    signInToBuildDesc: "1 Google account = 1 personal toilet you can open on any phone or laptop (zero passwords to remember!). Friends dropping poos never need to sign in.",
+    signOutBtn: "Sign Out",
+    signedOutToast: "Signed out!",
+    returnOwnerBtn: "👑 Return to Owner View",
+    ownerSignInGooglePrompt: "Sign in with the Google account that owns this toilet to read secret notes and manage controls.",
+    webViewWarn: "In-app browser detected (Messenger / Zalo / Instagram). Google Sign-In needs Chrome or Safari — tap '⋯' → Open in Browser, or copy link:",
+    authErrorToast: "Google sign-in was cancelled or expired. Please try again!",
+    activeToiletBannerTitle: "Your Active Toilet",
     activeToiletOpenCta: "🚽 Open My Toilet →",
     existingToiletCta: "🚽 Open My Existing Toilet →",
     ipLimitError: "Only 1 active toilet is allowed per IP address. Delete your old toilet (or switch off shared Wi-Fi) to build a new one.",
@@ -332,8 +350,17 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     createTitle: "Lắp Đặt Bồn Cầu",
     freeBadge: "MIỄN PHÍ",
     autoExpiryHint: "Tự động xóa sạch sau 30 ngày không có ai ghé thăm.",
-    onePerIpHint: "Mỗi IP / thiết bị chỉ tạo tối đa 1 bồn cầu (xóa bồn cũ bất kỳ lúc nào để tạo mới).",
-    activeToiletBannerTitle: "Bồn Cầu Của Bạn (Đã Đăng Nhập)",
+    onePerIpHint: "Mỗi tài khoản Google tạo tối đa 1 bồn cầu (xóa bồn cũ bất kỳ lúc nào để tạo mới).",
+    googleSignInCta: "Đăng nhập bằng Google",
+    signInToBuildTitle: "Đăng nhập để lắp bồn cầu",
+    signInToBuildDesc: "Mỗi tài khoản Google tạo 1 bồn cầu riêng — mở đọc trên điện thoại hay máy tính đều được, không sợ quên mật khẩu! Bạn bè vào thả cục vẫn không cần đăng nhập.",
+    signOutBtn: "Đăng xuất",
+    signedOutToast: "Đã đăng xuất!",
+    returnOwnerBtn: "👑 Quay Lại Chế Độ Chủ Bồn",
+    ownerSignInGooglePrompt: "Đăng nhập bằng tài khoản Google đã tạo bồn cầu này để đọc lời nhắn bí mật và quản lý bồn.",
+    webViewWarn: "Bạn đang mở trong Messenger / Zalo / Instagram. Google chặn đăng nhập trong đây — hãy bấm '⋯' → Mở bằng trình duyệt (Chrome/Safari), hoặc copy link:",
+    authErrorToast: "Đăng nhập Google bị hủy hoặc hết hạn. Vui lòng thử lại nhé!",
+    activeToiletBannerTitle: "Bồn Cầu Của Bạn",
     activeToiletOpenCta: "🚽 Vào Bồn Cầu Của Tôi →",
     existingToiletCta: "🚽 Mở Bồn Cầu Đang Có →",
     ipLimitError: "Mỗi địa chỉ IP chỉ được tạo 1 bồn cầu. Hãy xóa bồn cũ (hoặc đổi sang 4G nếu dùng chung Wi-Fi) để tạo bồn mới.",

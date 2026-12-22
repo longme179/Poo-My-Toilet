@@ -1,5 +1,10 @@
-import type { BackdropType, BowlStyle, TopperType, UnlockMode } from "@shared/catalog";
-import type { CreateToiletResponse, MyToiletResponse, ToiletPublic } from "@shared/types";
+import { POOS_PER_PAGE, type BackdropType, type BowlStyle, type TopperType, type UnlockMode } from "@shared/catalog";
+import type {
+  CreateToiletResponse,
+  MyToiletResponse,
+  ToiletPublic,
+  ToiletViewResponse,
+} from "@shared/types";
 import {
   computeExpiresAt,
   computeUnlockState,
@@ -15,6 +20,7 @@ import {
   isRequestOwner,
   readDeviceTokenFromRequest,
   readOwnerTokenFromRequest,
+  readUserSession,
 } from "../lib/auth";
 import {
   constantTimeEqualHex,
@@ -31,6 +37,7 @@ import {
   checkRateLimit,
   cleanupExpiredRateLimits,
 } from "../lib/rateLimit";
+import { buildPooListPage } from "./poos";
 
 export interface ToiletRow {
   slug: string;
@@ -49,6 +56,7 @@ export interface ToiletRow {
   last_active_at: number;
   creator_ip_hash: string | null;
   device_token_hash: string | null;
+  owner_user_id: string | null;
 }
 
 export function mapToiletPublic(
@@ -87,6 +95,7 @@ export function mapToiletPublic(
     isClosed: row.is_closed === 1,
     hasPin: row.pin_hash !== null,
     isOwner,
+    isAccountOwned: row.owner_user_id !== null,
     pooCount,
     unlockState,
     createdAt: row.created_at,
@@ -111,13 +120,24 @@ export async function countPoos(db: D1Database, slug: string): Promise<number> {
 }
 
 export async function handleGetMyToilet(request: Request, env: Env): Promise<Response> {
+  const user = await readUserSession(request, env.DB);
+  if (user) {
+    const row = await env.DB
+      .prepare("SELECT * FROM toilets WHERE owner_user_id = ? LIMIT 1")
+      .bind(user.id)
+      .first<ToiletRow>();
+    if (!row) return json({ toilet: null } satisfies MyToiletResponse);
+    const pooCount = await countPoos(env.DB, row.slug);
+    return json({ toilet: mapToiletPublic(row, pooCount, true) } satisfies MyToiletResponse);
+  }
+
   const deviceToken = readDeviceTokenFromRequest(request);
   if (!deviceToken) {
     return json({ toilet: null } satisfies MyToiletResponse);
   }
   const deviceHash = await sha256Hex(deviceToken);
   const row = await env.DB
-    .prepare("SELECT * FROM toilets WHERE device_token_hash = ? ORDER BY created_at DESC LIMIT 1")
+    .prepare("SELECT * FROM toilets WHERE device_token_hash = ? AND owner_user_id IS NULL ORDER BY created_at DESC LIMIT 1")
     .bind(deviceHash)
     .first<ToiletRow>();
   if (!row) {
@@ -132,14 +152,24 @@ export async function handleCreateToilet(
   env: Env,
   ctx: ExecutionContext,
 ): Promise<Response> {
-  const limit = await checkRateLimit(env.DB, request, env, "create_toilet", 5, 60 * 60 * 1000);
-  if (!limit.allowed) {
+  const user = await readUserSession(request, env.DB);
+  if (!user) {
+    return errorJson(401, "AUTH_REQUIRED", "Sign in with Google to install your toilet!");
+  }
+
+  // Gentle shared-Wi-Fi burst guard (25/15m per IP + 5/15m per account) — never blocks cafés/schools!
+  const [ipLimit, userLimit] = await Promise.all([
+    checkRateLimit(env.DB, request, env, "create_toilet", 25, 15 * 60 * 1000),
+    checkFixedBucketRateLimit(env.DB, `create_user:${user.id}`, 5, 15 * 60 * 1000),
+  ]);
+  if (!ipLimit.allowed || !userLimit.allowed) {
+    const retryAfterSec = Math.max(ipLimit.retryAfterSec, userLimit.retryAfterSec);
     return errorJson(
       429,
       "RATE_LIMITED",
       "Too many toilets built recently. Give the plumber a break!",
-      { retryAfterSec: limit.retryAfterSec },
-      { "Retry-After": String(limit.retryAfterSec) },
+      { retryAfterSec },
+      { "Retry-After": String(retryAfterSec) },
     );
   }
 
@@ -153,44 +183,29 @@ export async function handleCreateToilet(
   }
   const input = validated.value;
 
+  // Enforce 1 active toilet per Google account (fast pre-check + atomic UNIQUE INDEX below)
+  const owned = await env.DB
+    .prepare("SELECT slug FROM toilets WHERE owner_user_id = ? LIMIT 1")
+    .bind(user.id)
+    .first<{ slug: string }>();
+  if (owned) {
+    return errorJson(
+      409,
+      "TOILET_LIMIT_REACHED",
+      "You already have an active toilet on this account. Delete it first to build a new one!",
+      { existingSlug: owned.slug },
+    );
+  }
+
   const ipHash = await hashClientIp(request, env, 32);
   const existingDeviceToken = readDeviceTokenFromRequest(request);
   const deviceToken = existingDeviceToken ?? generateToken(32);
   const deviceTokenHash = await sha256Hex(deviceToken);
-
-  // Fast pre-checks for friendly responses (authoritative race-free enforcement is UNIQUE INDEX below)
-  if (existingDeviceToken) {
-    const owned = await env.DB
-      .prepare("SELECT slug FROM toilets WHERE device_token_hash = ? LIMIT 1")
-      .bind(deviceTokenHash)
-      .first<{ slug: string }>();
-    if (owned) {
-      return errorJson(
-        409,
-        "TOILET_LIMIT_REACHED",
-        "You already have an active toilet on this device. Delete it first to build a new one!",
-        { existingSlug: owned.slug },
-      );
-    }
-  }
-
-  const existingByIp = await env.DB
-    .prepare("SELECT slug FROM toilets WHERE creator_ip_hash = ? LIMIT 1")
-    .bind(ipHash)
-    .first<{ slug: string }>();
-  if (existingByIp) {
-    return errorJson(
-      409,
-      "IP_TOILET_LIMIT",
-      "Only 1 active toilet is allowed per IP address. Delete your old toilet (or switch off shared Wi-Fi) to create a new one.",
-    );
-  }
-
   const ownerToken = generateToken(32);
   const ownerTokenHash = await sha256Hex(ownerToken);
   const pinHash = input.pin ? await hashPin(input.pin) : null;
 
-  // Atomically insert with DB-level UNIQUE enforcement against concurrent creation races
+  // Atomically insert with DB-level UNIQUE enforcement on owner_user_id
   let slug = "";
   for (let attempt = 0; attempt < 5; attempt++) {
     const candidate = generateSlug(8);
@@ -201,8 +216,8 @@ export async function handleCreateToilet(
             slug, owner_name, bowl_style, topper, backdrop,
             unlock_mode, unlock_at, unlock_count, force_unlocked, is_closed,
             owner_token_hash, pin_hash, created_at, last_active_at,
-            creator_ip_hash, device_token_hash
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?)`,
+            creator_ip_hash, device_token_hash, owner_user_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           candidate,
@@ -219,6 +234,7 @@ export async function handleCreateToilet(
           nowMs,
           ipHash,
           deviceTokenHash,
+          user.id,
         )
         .run();
       slug = candidate;
@@ -226,23 +242,16 @@ export async function handleCreateToilet(
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (!msg.includes("UNIQUE constraint failed")) throw err;
-      if (msg.includes("device_token_hash")) {
-        const owned = await env.DB
-          .prepare("SELECT slug FROM toilets WHERE device_token_hash = ? LIMIT 1")
-          .bind(deviceTokenHash)
+      if (msg.includes("owner_user_id")) {
+        const existing = await env.DB
+          .prepare("SELECT slug FROM toilets WHERE owner_user_id = ? LIMIT 1")
+          .bind(user.id)
           .first<{ slug: string }>();
         return errorJson(
           409,
           "TOILET_LIMIT_REACHED",
-          "You already have an active toilet on this device. Delete it first to build a new one!",
-          owned ? { existingSlug: owned.slug } : undefined,
-        );
-      }
-      if (msg.includes("creator_ip_hash")) {
-        return errorJson(
-          409,
-          "IP_TOILET_LIMIT",
-          "Only 1 active toilet is allowed per IP address. Delete your old toilet (or switch off shared Wi-Fi) to create a new one.",
+          "You already have an active toilet on this account. Delete it first to build a new one!",
+          existing ? { existingSlug: existing.slug } : undefined,
         );
       }
       // Rare slug primary-key collision -> retry loop
@@ -271,6 +280,7 @@ export async function handleCreateToilet(
     last_active_at: nowMs,
     creator_ip_hash: ipHash,
     device_token_hash: deviceTokenHash,
+    owner_user_id: user.id,
   };
 
   console.log(
@@ -278,21 +288,58 @@ export async function handleCreateToilet(
       event: "toilet_created",
       slug,
       unlockMode: input.unlockMode,
-      hasPin: pinHash !== null,
+      accountOwned: true,
     }),
   );
 
   const payload: CreateToiletResponse = {
     slug,
-    ownerToken,
+    ownerToken: "", // Account-owned toilets use Google OAuth session, never exposing raw ownerToken
     toilet: mapToiletPublic(row, 0, true, nowMs),
   };
 
   return json(payload, 201, undefined, [
-    buildOwnerCookie(request, slug, ownerToken),
     buildDeviceCookie(request, deviceToken),
     buildPreviewCookie(request, slug, false),
   ]);
+}
+
+/** Combined single-request endpoint returning both toilet metadata + paged poos (cuts Worker calls & D1 reads in half!) */
+export async function handleGetToiletView(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  slug: string,
+): Promise<Response> {
+  const row = await loadToiletRow(env.DB, slug);
+  if (!row) return errorJson(404, "NOT_FOUND", "Toilet not found");
+
+  const url = new URL(request.url);
+  const rawPage = Number(url.searchParams.get("page") ?? "1");
+  const requestedPage = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  const rawSize = Number(url.searchParams.get("pageSize") ?? String(POOS_PER_PAGE));
+  const pageSize =
+    Number.isInteger(rawSize) && rawSize >= 1 ? Math.min(rawSize, POOS_PER_PAGE) : POOS_PER_PAGE;
+
+  const nowMs = Date.now();
+  ctx.waitUntil(touchToiletActivity(env.DB, slug, row.last_active_at || row.created_at, nowMs, false));
+
+  const [pooCount, isOwner] = await Promise.all([
+    countPoos(env.DB, slug),
+    isRequestOwner(request, env.DB, row),
+  ]);
+
+  const { poos } = await buildPooListPage(env.DB, row, pooCount, isOwner, requestedPage, pageSize, nowMs);
+  const effectiveRow: ToiletRow = {
+    ...row,
+    last_active_at: Math.max(row.last_active_at || 0, row.created_at, nowMs),
+  };
+
+  const payload: ToiletViewResponse = {
+    toilet: mapToiletPublic(effectiveRow, pooCount, isOwner, nowMs),
+    poos,
+  };
+  return json(payload);
 }
 
 export async function handleGetToilet(
@@ -432,7 +479,27 @@ export async function handleOwnerAuth(
   const validated = validateAuthPayload(parsed.data);
   if (!validated.ok) return errorJson(400, validated.code, validated.error);
 
-  // Throttle token & device auth attempts to prevent unthrottled D1 hammering
+  // Account owner unlock path (exits Preview-as-Friend cleanly for Google OAuth owners)
+  if (validated.value.useAccount) {
+    const user = await readUserSession(request, env.DB);
+    if (!user || !row.owner_user_id || user.id !== row.owner_user_id) {
+      return errorJson(401, "ACCOUNT_NOT_OWNER", "Sign in with the Google account that owns this toilet");
+    }
+    const pooCount = await countPoos(env.DB, slug);
+    return json(
+      { authenticated: true, toilet: mapToiletPublic(row, pooCount, true) },
+      200,
+      undefined,
+      [buildPreviewCookie(request, slug, false)],
+    );
+  }
+
+  // Account-owned toilets only unlock via Google OAuth session, never legacy device/token/PIN
+  if (row.owner_user_id) {
+    return errorJson(401, "ACCOUNT_NOT_OWNER", "Sign in with the Google account that owns this toilet");
+  }
+
+  // Throttle legacy token & device auth attempts to prevent unthrottled D1 hammering
   if (validated.value.useDevice || validated.value.ownerToken) {
     const authLimit = await checkRateLimit(env.DB, request, env, `auth:${slug}`, 20, 15 * 60 * 1000);
     if (!authLimit.allowed) {

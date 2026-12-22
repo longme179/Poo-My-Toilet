@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BackdropType } from "@shared/catalog";
+import type { AuthUser, ToiletPublic } from "@shared/types";
 import { AmbientBackdropDecor } from "./components/art/AmbientBackdropDecor";
 import { LanguageSheet } from "./components/LanguageSheet";
 import { Toast } from "./components/Toast";
 import { NeoButton } from "./components/ui/NeoPrimitives";
 import { I18nProvider, useI18n } from "./i18n/useI18n";
+import { api } from "./lib/api";
 import { installAutoplayUnlock, syncBgmState } from "./lib/bgm";
 import { loadSfxEnabled, saveSfxEnabled } from "./lib/sound";
 import { HomePage } from "./pages/HomePage";
@@ -27,6 +29,34 @@ function AppInner() {
   const [sfxEnabled, setSfxEnabled] = useState(loadSfxEnabled);
   const [toast, setToast] = useState<string | null>(null);
   const [freshCreate, setFreshCreate] = useState<{ slug: string; ownerToken: string } | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [myToilet, setMyToilet] = useState<ToiletPublic | null>(null);
+  const [authLoaded, setAuthLoaded] = useState(false);
+
+  const showToast = useCallback((msg: string) => setToast(msg), []);
+
+  const refreshMe = useCallback(async () => {
+    try {
+      const me = await api.getMe();
+      setAuthUser(me.user);
+      setMyToilet(me.toilet);
+    } catch {
+      // Non-fatal: app stays usable as visitor
+    } finally {
+      setAuthLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshMe();
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("authError")) {
+      showToast(t.authErrorToast);
+      params.delete("authError");
+      const nextSearch = params.toString();
+      window.history.replaceState(null, "", window.location.pathname + (nextSearch ? `?${nextSearch}` : ""));
+    }
+  }, [refreshMe, showToast, t.authErrorToast]);
 
   useEffect(() => {
     return installAutoplayUnlock(() => loadSfxEnabled());
@@ -45,7 +75,19 @@ function AppInner() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  const showToast = useCallback((msg: string) => setToast(msg), []);
+  const handleSignOut = async () => {
+    try {
+      await api.logoutAccount();
+    } catch {
+      // Ignore network hiccup
+    }
+    setAuthUser(null);
+    setMyToilet(null);
+    showToast(t.signedOutToast);
+    if (pathname.startsWith("/t/")) {
+      window.location.reload();
+    }
+  };
 
   const toggleSfx = () => {
     const next = !sfxEnabled;
@@ -76,6 +118,25 @@ function AppInner() {
           </NeoButton>
 
           <div className="flex items-center gap-2">
+            {authUser && (
+              <NeoButton
+                variant="neutral"
+                size="sm"
+                onClick={handleSignOut}
+                title={`${authUser.displayName} — ${t.signOutBtn}`}
+                className="max-w-[138px] !px-2"
+              >
+                {authUser.avatarUrl && (
+                  <img
+                    src={authUser.avatarUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="h-5 w-5 rounded-full border border-black shrink-0"
+                  />
+                )}
+                <span className="truncate text-xs">{t.signOutBtn}</span>
+              </NeoButton>
+            )}
             <NeoButton
               variant="neutral"
               size="icon"
@@ -101,9 +162,13 @@ function AppInner() {
             <HomePage
               backdrop={backdrop}
               sfxEnabled={sfxEnabled}
+              authUser={authUser}
+              authLoaded={authLoaded}
+              myToilet={myToilet}
               onBackdropChange={setBackdrop}
               onCreated={(slug, ownerToken) => {
                 setFreshCreate({ slug, ownerToken });
+                void refreshMe();
                 navigate(`/t/${slug}`);
               }}
               onToast={showToast}
@@ -115,10 +180,12 @@ function AppInner() {
             <ToiletPage
               key={route.slug}
               slug={route.slug}
+              authUser={authUser}
               initialOwnerToken={freshCreate?.slug === route.slug ? freshCreate.ownerToken : null}
               justCreated={freshCreate?.slug === route.slug}
               sfxEnabled={sfxEnabled}
               onClearFreshToken={() => setFreshCreate(null)}
+              onToiletDeleted={() => void refreshMe()}
               onBackdropResolved={setBackdrop}
               onToast={showToast}
               onNavigate={navigate}

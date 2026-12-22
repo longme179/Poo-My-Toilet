@@ -87,6 +87,12 @@ export async function sha256Hex(value: string): Promise<string> {
   return toHex(new Uint8Array(digest));
 }
 
+export async function sha256Base64Url(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return toBase64Url(new Uint8Array(digest));
+}
+
 export async function hmacSha256Hex(secret: string, value: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(

@@ -27,6 +27,7 @@ export interface ToiletPublic {
   isClosed: boolean;
   hasPin: boolean;
   isOwner: boolean;
+  isAccountOwned: boolean;
   pooCount: number;
   unlockState: UnlockState;
   createdAt: number;
@@ -105,10 +106,29 @@ export interface AuthRequest {
   ownerToken?: string;
   pin?: string;
   useDevice?: boolean;
+  useAccount?: boolean;
+}
+
+export interface AuthUser {
+  id: string;
+  provider: "google";
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+export interface MeResponse {
+  user: AuthUser | null;
+  toilet: ToiletPublic | null;
+  oauthEnabled: boolean;
 }
 
 export interface MyToiletResponse {
   toilet: ToiletPublic | null;
+}
+
+export interface ToiletViewResponse {
+  toilet: ToiletPublic;
+  poos: PooListResponse;
 }
 
 export interface ApiErrorBody {

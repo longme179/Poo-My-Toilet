@@ -6,7 +6,7 @@ let devFallbackIpSecret: string | null = null;
 let warnedMissingSecret = false;
 
 export const DOCUMENT_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://lh3.googleusercontent.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
 export const API_CSP = "default-src 'none'; frame-ancestors 'none'";
 
@@ -149,6 +149,20 @@ export function getClientIp(request: Request): string {
   return "127.0.0.1";
 }
 
+/** Returns the Worker HMAC signing secret (IP_HASH_SECRET in prod; ephemeral per-isolate key in dev/tests) */
+export function getSigningSecret(env: Env): string {
+  const secret = env.IP_HASH_SECRET?.trim();
+  if (secret) return secret;
+  if (!devFallbackIpSecret) {
+    devFallbackIpSecret = generateToken(32);
+  }
+  if (!warnedMissingSecret) {
+    warnedMissingSecret = true;
+    console.warn(JSON.stringify({ event: "ip_hash_secret_missing_using_ephemeral" }));
+  }
+  return devFallbackIpSecret;
+}
+
 /**
  * Computes a keyed HMAC-SHA256 hash of the client IP using Cloudflare Worker secret IP_HASH_SECRET
  * so stored hashes cannot be reversed via offline IPv4 dictionary attacks.
@@ -158,19 +172,7 @@ export async function hashClientIp(
   env: Env,
   hexLen = 32,
 ): Promise<string> {
-  let secret = env.IP_HASH_SECRET?.trim();
-  if (!secret) {
-    // Ephemeral random key per dev/test isolate — never falls back to a public hardcoded prefix
-    if (!devFallbackIpSecret) {
-      devFallbackIpSecret = generateToken(32);
-    }
-    if (!warnedMissingSecret) {
-      warnedMissingSecret = true;
-      console.warn(JSON.stringify({ event: "ip_hash_secret_missing_using_ephemeral" }));
-    }
-    secret = devFallbackIpSecret;
-  }
-  const digest = await hmacSha256Hex(secret, getClientIp(request));
+  const digest = await hmacSha256Hex(getSigningSecret(env), getClientIp(request));
   return digest.slice(0, hexLen);
 }
 

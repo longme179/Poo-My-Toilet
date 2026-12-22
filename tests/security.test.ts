@@ -5,7 +5,7 @@ import { MAX_POOS_PER_TOILET, OWNER_SESSION_TTL_MS } from "@shared/catalog";
 import type { ApiErrorBody, CreateToiletResponse } from "@shared/types";
 import { loadSavedToilets, rememberToilet } from "../src/lib/storage";
 import worker from "../worker/index";
-import { generateSlug, sha256Hex } from "../worker/lib/crypto";
+import { generateSlug, hashPin, sha256Hex } from "../worker/lib/crypto";
 import { sweepExpiredToilets } from "../worker/lib/expiry";
 import { hashClientIp } from "../worker/lib/http";
 import { checkRateLimit } from "../worker/lib/rateLimit";
@@ -17,7 +17,27 @@ const FULL_SCHEMA_SQL =
   "\n" +
   readFileSync(new URL("../migrations/0003_device_ip_limit.sql", import.meta.url), "utf8") +
   "\n" +
-  readFileSync(new URL("../migrations/0004_security_hardening.sql", import.meta.url), "utf8");
+  readFileSync(new URL("../migrations/0004_security_hardening.sql", import.meta.url), "utf8") +
+  "\n" +
+  readFileSync(new URL("../migrations/0005_oauth_and_shared_wifi.sql", import.meta.url), "utf8");
+
+async function seedAuthSession(sqlite: DatabaseSync, userId: string): Promise<string> {
+  const now = Date.now();
+  const token = `sec_tok_${userId}_${Math.random().toString(36).slice(2)}padding123456`;
+  const tokenHash = await sha256Hex(token);
+  sqlite
+    .prepare(
+      `INSERT OR IGNORE INTO users (id, provider, provider_sub, display_name, avatar_url, created_at, last_login_at)
+       VALUES (?, 'google', ?, 'SecUser', NULL, ?, ?)`,
+    )
+    .run(userId, `sub_${userId}`, now, now);
+  sqlite
+    .prepare(
+      "INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+    )
+    .run(tokenHash, userId, now, now + OWNER_SESSION_TTL_MS);
+  return `pmt_session=${token}`;
+}
 
 function createTestDb() {
   const sqlite = new DatabaseSync(":memory:");
@@ -170,10 +190,11 @@ describe("Security hardening regression suite (F-01 through F-11)", () => {
     expect(deniedCount).toBe(7);
   });
 
-  it("F-04: enforces UNIQUE constraints against concurrent 1-per-IP / 1-per-device creation races", async () => {
+  it("F-04: enforces UNIQUE constraints against concurrent 1-per-account creation races", async () => {
     const { sqlite, db } = createTestDb();
     const env = makeEnv(db);
     const ctx = makeCtx();
+    const sessionCookie = await seedAuthSession(sqlite, "u_race");
 
     const makeBody = (i: number) => ({
       ownerName: `Race${i}`,
@@ -185,7 +206,11 @@ describe("Security hardening regression suite (F-01 through F-11)", () => {
 
     const responses = await Promise.all(
       Array.from({ length: 4 }, (_, i) =>
-        worker.fetch(req("/api/toilets", { method: "POST", ip: "198.51.100.44", body: makeBody(i) }), env, ctx),
+        worker.fetch(
+          req("/api/toilets", { method: "POST", ip: "198.51.100.44", cookie: sessionCookie, body: makeBody(i) }),
+          env,
+          ctx,
+        ),
       ),
     );
     const statuses = responses.map((r) => r.status).sort();
@@ -199,12 +224,14 @@ describe("Security hardening regression suite (F-01 through F-11)", () => {
     const { sqlite, db } = createTestDb();
     const env = makeEnv(db);
     const ctx = makeCtx();
+    const sessionCookie = await seedAuthSession(sqlite, "u_pin");
 
     // 4-char new PIN rejected
     const shortPinRes = await worker.fetch(
       req("/api/toilets", {
         method: "POST",
         ip: "198.51.100.10",
+        cookie: sessionCookie,
         body: {
           ownerName: "Owner",
           bowlStyle: "classic",
@@ -219,25 +246,21 @@ describe("Security hardening regression suite (F-01 through F-11)", () => {
     );
     expect(shortPinRes.status).toBe(400);
 
-    // 6-char new PIN succeeds
-    const createRes = await worker.fetch(
-      req("/api/toilets", {
-        method: "POST",
-        ip: "198.51.100.10",
-        body: {
-          ownerName: "Owner",
-          bowlStyle: "classic",
-          topper: "duck",
-          backdrop: "subway",
-          unlockMode: "instant",
-          pin: "secret99",
-        },
-      }),
-      env,
-      ctx,
-    );
-    expect(createRes.status).toBe(201);
-    const created = (await createRes.json()) as CreateToiletResponse;
+    // Seed a legacy pre-OAuth toilet (owner_user_id IS NULL) to verify legacy PIN / session / throttling security
+    const legacySlug = "legpin01";
+    const legacyOwnerToken = "legacy-golden-plunger-secret-token-99";
+    const legacyOwnerHash = await sha256Hex(legacyOwnerToken);
+    const legacyPinHash = await hashPin("secret99");
+    sqlite
+      .prepare(
+        `INSERT INTO toilets (
+          slug, owner_name, bowl_style, topper, backdrop,
+          unlock_mode, unlock_at, unlock_count, force_unlocked, is_closed,
+          owner_token_hash, pin_hash, created_at, last_active_at, owner_user_id
+        ) VALUES (?, 'Owner', 'classic', 'duck', 'subway', 'instant', NULL, NULL, 0, 0, ?, ?, ?, ?, NULL)`,
+      )
+      .run(legacySlug, legacyOwnerHash, legacyPinHash, Date.now(), Date.now());
+    const created = { slug: legacySlug, ownerToken: legacyOwnerToken };
 
     // F-06: Create 2 PIN sessions, expire one (>30d), and revoke the other by updating PIN
     const pinLogin1 = await worker.fetch(
@@ -352,11 +375,13 @@ describe("Security hardening regression suite (F-01 through F-11)", () => {
     const { sqlite, db } = createTestDb();
     const env = makeEnv(db);
     const ctx = makeCtx();
+    const sessionCookie = await seedAuthSession(sqlite, "u_viral");
 
     const createRes = await worker.fetch(
       req("/api/toilets", {
         method: "POST",
         ip: "198.51.100.60",
+        cookie: sessionCookie,
         body: {
           ownerName: "Viral",
           bowlStyle: "gold",
@@ -397,9 +422,10 @@ describe("Security hardening regression suite (F-01 through F-11)", () => {
   });
 
   it("F-08, F-09, F-10: attaches HSTS & security headers on /api/* and /t/* and blocks cross-origin CSRF mutations", async () => {
-    const { db } = createTestDb();
+    const { sqlite, db } = createTestDb();
     const env = makeEnv(db);
     const ctx = makeCtx();
+    const sessionCookie = await seedAuthSession(sqlite, "u_csrf");
 
     // F-08 & F-09 on /api/health
     const health = await worker.fetch(req("/api/health"), env, ctx);
@@ -446,6 +472,7 @@ describe("Security hardening regression suite (F-01 through F-11)", () => {
       req("/api/toilets", {
         method: "POST",
         ip: "198.51.100.77",
+        cookie: sessionCookie,
         origin: "https://poomytoilet.example",
         fetchSite: "same-origin",
         body: { ownerName: "Safe", bowlStyle: "classic", topper: "duck", backdrop: "subway", unlockMode: "instant" },

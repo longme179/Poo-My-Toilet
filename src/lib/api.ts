@@ -5,9 +5,11 @@ import type {
   CreateToiletResponse,
   DropPooRequest,
   DropPooResponse,
+  MeResponse,
   MyToiletResponse,
   PooListResponse,
   ToiletPublic,
+  ToiletViewResponse,
   UpdateToiletRequest,
 } from "@shared/types";
 
@@ -49,6 +51,13 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  getMe: () => requestJson<MeResponse>("/api/me"),
+
+  logoutAccount: () =>
+    requestJson<{ signedOut: boolean }>("/api/auth/logout", {
+      method: "POST",
+    }),
+
   getMyToilet: () => requestJson<MyToiletResponse>("/api/me/toilet"),
 
   createToilet: (payload: CreateToiletRequest) =>
@@ -58,6 +67,11 @@ export const api = {
     }),
 
   getToilet: (slug: string) => requestJson<ToiletPublic>(`/api/toilets/${encodeURIComponent(slug)}`),
+
+  getToiletView: (slug: string, page = 1) =>
+    requestJson<ToiletViewResponse>(
+      `/api/toilets/${encodeURIComponent(slug)}/view?page=${page}`,
+    ),
 
   updateToilet: (slug: string, payload: UpdateToiletRequest) =>
     requestJson<ToiletPublic>(`/api/toilets/${encodeURIComponent(slug)}`, {

@@ -265,6 +265,9 @@ export function validateAuthPayload(raw: unknown): ValidationResult<AuthRequest>
     return { ok: false, code: "INVALID_BODY", error: "Invalid auth payload" };
   }
   const obj = raw as Record<string, unknown>;
+  if (obj.useAccount === true) {
+    return { ok: true, value: { useAccount: true } };
+  }
   if (obj.useDevice === true) {
     return { ok: true, value: { useDevice: true } };
   }

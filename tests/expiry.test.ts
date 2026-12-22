@@ -14,7 +14,9 @@ const FULL_SCHEMA_SQL =
   "\n" +
   readFileSync(new URL("../migrations/0003_device_ip_limit.sql", import.meta.url), "utf8") +
   "\n" +
-  readFileSync(new URL("../migrations/0004_security_hardening.sql", import.meta.url), "utf8");
+  readFileSync(new URL("../migrations/0004_security_hardening.sql", import.meta.url), "utf8") +
+  "\n" +
+  readFileSync(new URL("../migrations/0005_oauth_and_shared_wifi.sql", import.meta.url), "utf8");
 
 function createTestDb() {
   const sqlite = new DatabaseSync(":memory:");
@@ -98,6 +100,9 @@ function seedToilet(
   sqlite
     .prepare("INSERT INTO rate_limits (bucket_key, count, window_start) VALUES (?, 1, ?)")
     .run(`drop:${opts.slug}:abc123`, opts.createdAt);
+  sqlite
+    .prepare("INSERT INTO rate_limits (bucket_key, count, window_start) VALUES (?, 1, ?)")
+    .run(`drop_dev:${opts.slug}:dev123`, opts.createdAt);
 
   if (opts.pooCreatedAt !== undefined) {
     sqlite
@@ -186,6 +191,25 @@ describe("Data-safety & 30-day auto-expiry audit", () => {
       .prepare("SELECT COUNT(*) AS cnt FROM owner_sessions WHERE toilet_slug IN ('expire05', 'expire06')")
       .get() as { cnt: number };
     expect(expiredSessions.cnt).toBe(0);
+
+    // Verify expired Google OAuth user_sessions are pruned while active ones stay untouched
+    sqlite
+      .prepare(
+        "INSERT INTO users (id, provider, provider_sub, display_name, avatar_url, created_at, last_login_at) VALUES ('u_exp', 'google', 'sub_exp', 'Exp', NULL, ?, ?)",
+      )
+      .run(NOW - 40 * DAY, NOW - 40 * DAY);
+    sqlite
+      .prepare("INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at) VALUES ('old_sess', 'u_exp', ?, ?)")
+      .run(NOW - 40 * DAY, NOW - DAY);
+    sqlite
+      .prepare("INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at) VALUES ('live_sess', 'u_exp', ?, ?)")
+      .run(NOW - DAY, NOW + 29 * DAY);
+
+    await sweepExpiredToilets(db, NOW, 50);
+    const remainingUserSessions = (
+      sqlite.prepare("SELECT token_hash FROM user_sessions").all() as Array<{ token_hash: string }>
+    ).map((r) => r.token_hash);
+    expect(remainingUserSessions).toEqual(["live_sess"]);
   });
 
   it("aborts safely when clock is corrupted or invalid (deletes 0 rows)", async () => {
@@ -243,6 +267,7 @@ describe("Data-safety & 30-day auto-expiry audit", () => {
     expect(sqlite.prepare("SELECT 1 FROM poos WHERE toilet_slug = 'ownerdel'").get()).toBeUndefined();
     expect(sqlite.prepare("SELECT 1 FROM owner_sessions WHERE toilet_slug = 'ownerdel'").get()).toBeUndefined();
     expect(sqlite.prepare("SELECT 1 FROM rate_limits WHERE bucket_key LIKE 'drop:ownerdel:%'").get()).toBeUndefined();
+    expect(sqlite.prepare("SELECT 1 FROM rate_limits WHERE bucket_key LIKE 'drop_dev:ownerdel:%'").get()).toBeUndefined();
 
     // Neighbor completely untouched
     expect(sqlite.prepare("SELECT 1 FROM toilets WHERE slug = 'neighbor'").get()).toBeTruthy();

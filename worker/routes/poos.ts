@@ -1,11 +1,15 @@
 import { MAX_POOS_PER_TOILET, POOS_PER_PAGE, type GarnishType, type PooType } from "@shared/catalog";
 import type { DropPooResponse, PooListResponse, PooPublic, UnlockState } from "@shared/types";
 import { computeUnlockState, validateDropPoo } from "@shared/validation";
-import { isRequestOwner } from "../lib/auth";
-import { generatePooId, generateSlotSeed } from "../lib/crypto";
+import {
+  buildDeviceCookie,
+  isRequestOwner,
+  readDeviceTokenFromRequest,
+} from "../lib/auth";
+import { generatePooId, generateSlotSeed, generateToken, sha256Hex } from "../lib/crypto";
 import { errorJson, json, readBoundedJson } from "../lib/http";
-import { checkRateLimit } from "../lib/rateLimit";
-import { countPoos, loadToiletRow } from "./toilets";
+import { checkFixedBucketRateLimit, checkRateLimit } from "../lib/rateLimit";
+import { countPoos, loadToiletRow, type ToiletRow } from "./toilets";
 
 interface PooRow {
   id: string;
@@ -49,6 +53,52 @@ function redactPoo(row: PooRow, unlockState: UnlockState, isOwner: boolean): Poo
   };
 }
 
+export async function buildPooListPage(
+  db: D1Database,
+  toilet: ToiletRow,
+  totalCount: number,
+  isOwner: boolean,
+  requestedPage: number,
+  pageSize: number,
+  nowMs = Date.now(),
+): Promise<{ poos: PooListResponse; unlockState: UnlockState }> {
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const offset = (page - 1) * pageSize;
+
+  const { results } = await db
+    .prepare(
+      "SELECT * FROM poos WHERE toilet_slug = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+    )
+    .bind(toilet.slug, pageSize, offset)
+    .all<PooRow>();
+
+  const unlockState = computeUnlockState(
+    {
+      unlockMode: toilet.unlock_mode,
+      unlockAt: toilet.unlock_at,
+      unlockCount: toilet.unlock_count,
+      forceUnlocked: toilet.force_unlocked === 1,
+    },
+    totalCount,
+    nowMs,
+  );
+
+  const items = (results ?? []).map((row) => redactPoo(row, unlockState, isOwner));
+  return {
+    unlockState,
+    poos: {
+      items,
+      page,
+      pageSize,
+      totalCount,
+      totalPages,
+      unlockState,
+      isOwner,
+    },
+  };
+}
+
 export async function handleListPoos(
   request: Request,
   env: Env,
@@ -69,39 +119,8 @@ export async function handleListPoos(
     isRequestOwner(request, env.DB, toilet),
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const page = Math.min(requestedPage, totalPages);
-  const offset = (page - 1) * pageSize;
-
-  const { results } = await env.DB
-    .prepare(
-      "SELECT * FROM poos WHERE toilet_slug = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
-    )
-    .bind(slug, pageSize, offset)
-    .all<PooRow>();
-
-  const unlockState = computeUnlockState(
-    {
-      unlockMode: toilet.unlock_mode,
-      unlockAt: toilet.unlock_at,
-      unlockCount: toilet.unlock_count,
-      forceUnlocked: toilet.force_unlocked === 1,
-    },
-    totalCount,
-  );
-
-  const items = (results ?? []).map((row) => redactPoo(row, unlockState, isOwner));
-
-  const payload: PooListResponse = {
-    items,
-    page,
-    pageSize,
-    totalCount,
-    totalPages,
-    unlockState,
-    isOwner,
-  };
-  return json(payload);
+  const { poos } = await buildPooListPage(env.DB, toilet, totalCount, isOwner, requestedPage, pageSize);
+  return json(poos);
 }
 
 export async function handleDropPoo(
@@ -123,32 +142,38 @@ export async function handleDropPoo(
   if (!validated.ok) return errorJson(400, validated.code, validated.error);
   const input = validated.value;
 
-  const perToiletLimit = await checkRateLimit(
-    env.DB,
-    request,
-    env,
-    `drop:${slug}`,
-    3,
-    10 * 60 * 1000,
-  );
-  if (!perToiletLimit.allowed) {
+  // Shared-Wi-Fi-friendly dual rate limit:
+  // - Per-device (HttpOnly pmt_device): 3 drops/10m per toilet, 8/10m globally (stops 1 phone spamming)
+  // - Per-IP safety net: 25 drops/10m per toilet, 60/10m globally (lets whole café/classroom drop freely!)
+  const existingDeviceToken = readDeviceTokenFromRequest(request);
+  const deviceToken = existingDeviceToken ?? generateToken(32);
+  const deviceKey = (await sha256Hex(deviceToken)).slice(0, 24);
+
+  const [devToiletLimit, devGlobalLimit, ipToiletLimit, ipGlobalLimit] = await Promise.all([
+    checkFixedBucketRateLimit(env.DB, `drop_dev:${slug}:${deviceKey}`, 3, 10 * 60 * 1000),
+    checkFixedBucketRateLimit(env.DB, `drop_dev_global:${deviceKey}`, 8, 10 * 60 * 1000),
+    checkRateLimit(env.DB, request, env, `drop:${slug}`, 25, 10 * 60 * 1000),
+    checkRateLimit(env.DB, request, env, "drop_global", 60, 10 * 60 * 1000),
+  ]);
+
+  if (!devToiletLimit.allowed || !ipToiletLimit.allowed) {
+    const retryAfterSec = Math.max(devToiletLimit.retryAfterSec, ipToiletLimit.retryAfterSec);
     return errorJson(
       429,
       "RATE_LIMITED",
       "Whoa, drink some water! You already dropped 3 poos here recently.",
-      { retryAfterSec: perToiletLimit.retryAfterSec },
-      { "Retry-After": String(perToiletLimit.retryAfterSec) },
+      { retryAfterSec },
+      { "Retry-After": String(retryAfterSec) },
     );
   }
-
-  const globalLimit = await checkRateLimit(env.DB, request, env, "drop_global", 8, 10 * 60 * 1000);
-  if (!globalLimit.allowed) {
+  if (!devGlobalLimit.allowed || !ipGlobalLimit.allowed) {
+    const retryAfterSec = Math.max(devGlobalLimit.retryAfterSec, ipGlobalLimit.retryAfterSec);
     return errorJson(
       429,
       "RATE_LIMITED",
       "Too many poos in 10 minutes! Take a breather.",
-      { retryAfterSec: globalLimit.retryAfterSec },
-      { "Retry-After": String(globalLimit.retryAfterSec) },
+      { retryAfterSec },
+      { "Retry-After": String(retryAfterSec) },
     );
   }
 
@@ -233,7 +258,8 @@ export async function handleDropPoo(
     pooCount,
     unlockState,
   };
-  return json(payload, 201);
+  const cookies = existingDeviceToken ? undefined : [buildDeviceCookie(request, deviceToken)];
+  return json(payload, 201, undefined, cookies);
 }
 
 export async function handleDeletePoo(

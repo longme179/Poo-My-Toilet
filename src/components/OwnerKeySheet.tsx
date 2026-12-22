@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { ToiletPublic } from "@shared/types";
+import type { AuthUser, ToiletPublic } from "@shared/types";
 import { useI18n } from "../i18n/useI18n";
 import { api, ApiError } from "../lib/api";
 import { NeoButton, NeoDialog, NeoInput } from "./ui/NeoPrimitives";
@@ -7,6 +7,7 @@ import { NeoButton, NeoDialog, NeoInput } from "./ui/NeoPrimitives";
 interface OwnerKeySheetProps {
   open: boolean;
   toilet: ToiletPublic;
+  authUser: AuthUser | null;
   shareUrl: string;
   ownerToken: string | null;
   onClose: () => void;
@@ -28,6 +29,7 @@ function extractTokenFromInput(raw: string): string | null {
 export function OwnerKeySheet({
   open,
   toilet,
+  authUser,
   shareUrl,
   ownerToken,
   onClose,
@@ -113,6 +115,21 @@ export function OwnerKeySheet({
         maybeToken ? { ownerToken: maybeToken } : { pin: pinInput.trim() },
       );
       setPinInput("");
+      onToiletChanged(res.toilet);
+      onToast(t.pinSuccessToast);
+      onClose();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAccountUnlock = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.authOwner(toilet.slug, { useAccount: true });
       onToiletChanged(res.toilet);
       onToast(t.pinSuccessToast);
       onClose();
@@ -261,6 +278,29 @@ export function OwnerKeySheet({
                   {t.confirmDeleteBtn}
                 </NeoButton>
               </div>
+            </div>
+          )}
+        </div>
+      ) : toilet.isAccountOwned ? (
+        <div className="flex flex-col gap-3">
+          <p className="m-0 text-xs sm:text-sm font-semibold text-muted-foreground">
+            {t.ownerSignInGooglePrompt}
+          </p>
+          {authUser && (
+            <NeoButton variant="accent" fullWidth disabled={busy} onClick={handleAccountUnlock}>
+              {t.returnOwnerBtn}
+            </NeoButton>
+          )}
+          <a
+            href={`/api/auth/google/start?returnTo=${encodeURIComponent(`/t/${toilet.slug}`)}`}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-base border-2 border-border bg-white px-4 py-2 text-sm font-black text-black neo-snap no-underline"
+          >
+            <span>G</span>
+            <span>{t.googleSignInCta}</span>
+          </a>
+          {error && (
+            <div role="alert" className="rounded-base border-2 border-border bg-danger px-3 py-2 text-xs font-extrabold text-white">
+              {error}
             </div>
           )}
         </div>

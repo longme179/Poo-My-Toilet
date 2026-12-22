@@ -1,14 +1,18 @@
 import { OWNER_SESSION_TTL_MS } from "@shared/catalog";
+import type { AuthUser } from "@shared/types";
 import { constantTimeEqualHex, sha256Hex } from "./crypto";
 
 export interface ToiletAuthRow {
   slug: string;
   owner_token_hash: string;
   device_token_hash?: string | null;
+  owner_user_id?: string | null;
 }
 
 const SLUG_SAFE_RE = /^[a-z0-9]{4,24}$/;
 export const DEVICE_COOKIE_NAME = "pmt_device";
+export const SESSION_COOKIE_NAME = "pmt_session";
+export const OAUTH_STATE_COOKIE_NAME = "pmt_oauth_state";
 
 export function isValidSlug(slug: string): boolean {
   return SLUG_SAFE_RE.test(slug);
@@ -22,7 +26,7 @@ export function previewCookieNameForSlug(slug: string): string {
   return `pmt_prev_${slug}`;
 }
 
-function readCookieValue(request: Request, targetName: string): string | null {
+export function readCookieValue(request: Request, targetName: string): string | null {
   const cookieHeader = request.headers.get("cookie");
   if (!cookieHeader) return null;
 
@@ -62,8 +66,49 @@ export function readDeviceTokenFromRequest(request: Request): string | null {
   return null;
 }
 
+export function readSessionTokenFromRequest(request: Request): string | null {
+  const rawVal = readCookieValue(request, SESSION_COOKIE_NAME);
+  if (rawVal && rawVal.length >= 16 && rawVal.length <= 128) {
+    return rawVal;
+  }
+  return null;
+}
+
 export function isPreviewModeActive(request: Request, slug: string): boolean {
   return readCookieValue(request, previewCookieNameForSlug(slug)) === "1";
+}
+
+export async function readUserSession(
+  request: Request,
+  db: D1Database,
+  nowMs = Date.now(),
+): Promise<AuthUser | null> {
+  const token = readSessionTokenFromRequest(request);
+  if (!token) return null;
+
+  const tokenHash = await sha256Hex(token);
+  const row = await db
+    .prepare(
+      `SELECT u.id, u.provider, u.display_name, u.avatar_url
+       FROM user_sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ?`,
+    )
+    .bind(tokenHash, nowMs)
+    .first<{
+      id: string;
+      provider: string;
+      display_name: string;
+      avatar_url: string | null;
+    }>();
+
+  if (!row) return null;
+  return {
+    id: row.id,
+    provider: "google",
+    displayName: row.display_name,
+    avatarUrl: row.avatar_url,
+  };
 }
 
 export async function isRequestOwner(
@@ -71,6 +116,14 @@ export async function isRequestOwner(
   db: D1Database,
   toilet: ToiletAuthRow,
 ): Promise<boolean> {
+  // 1. Account-owned toilet (Google OAuth): verify pmt_session unless Preview-as-Friend is active
+  if (toilet.owner_user_id) {
+    if (isPreviewModeActive(request, toilet.slug)) return false;
+    const user = await readUserSession(request, db);
+    return user !== null && user.id === toilet.owner_user_id;
+  }
+
+  // 2. Legacy toilets (owner_user_id IS NULL): keep existing token/session/device ownership working
   const token = readOwnerTokenFromRequest(request, toilet.slug);
   if (token) {
     const tokenHash = await sha256Hex(token);
@@ -87,7 +140,6 @@ export async function isRequestOwner(
     if (session?.ok === 1) return true;
   }
 
-  // Passwordless Device Auto-Login (safe on shared Wi-Fi because device token is random per browser, never IP-based)
   if (toilet.device_token_hash && !isPreviewModeActive(request, toilet.slug)) {
     const deviceToken = readDeviceTokenFromRequest(request);
     if (deviceToken) {
@@ -135,6 +187,59 @@ export function buildDeviceCookie(request: Request, token: string): string {
     "SameSite=Lax",
     "Path=/api",
     "Max-Age=31536000",
+  ];
+  if (isHttps) attrs.push("Secure");
+  return attrs.join("; ");
+}
+
+export function buildUserSessionCookie(request: Request, token: string): string {
+  const isHttps = new URL(request.url).protocol === "https:";
+  const maxAgeSec = Math.floor(OWNER_SESSION_TTL_MS / 1000);
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "HttpOnly",
+    "SameSite=Lax",
+    "Path=/api",
+    `Max-Age=${maxAgeSec}`,
+  ];
+  if (isHttps) attrs.push("Secure");
+  return attrs.join("; ");
+}
+
+export function buildClearUserSessionCookie(request: Request): string {
+  const isHttps = new URL(request.url).protocol === "https:";
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=`,
+    "HttpOnly",
+    "SameSite=Lax",
+    "Path=/api",
+    "Max-Age=0",
+  ];
+  if (isHttps) attrs.push("Secure");
+  return attrs.join("; ");
+}
+
+export function buildOauthStateCookie(request: Request, value: string): string {
+  const isHttps = new URL(request.url).protocol === "https:";
+  const attrs = [
+    `${OAUTH_STATE_COOKIE_NAME}=${encodeURIComponent(value)}`,
+    "HttpOnly",
+    "SameSite=Lax",
+    "Path=/api/auth",
+    "Max-Age=600",
+  ];
+  if (isHttps) attrs.push("Secure");
+  return attrs.join("; ");
+}
+
+export function buildClearOauthStateCookie(request: Request): string {
+  const isHttps = new URL(request.url).protocol === "https:";
+  const attrs = [
+    `${OAUTH_STATE_COOKIE_NAME}=`,
+    "HttpOnly",
+    "SameSite=Lax",
+    "Path=/api/auth",
+    "Max-Age=0",
   ];
   if (isHttps) attrs.push("Secure");
   return attrs.join("; ");

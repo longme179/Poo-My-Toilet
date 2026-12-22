@@ -24,9 +24,9 @@ export async function purgeToiletByOwner(db: D1Database, slug: string): Promise<
     db.prepare("DELETE FROM owner_sessions WHERE toilet_slug = ?").bind(slug),
     db
       .prepare(
-        "DELETE FROM rate_limits WHERE bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key = ?",
+        "DELETE FROM rate_limits WHERE bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key = ?",
       )
-      .bind(`drop:${slug}:%`, `pin:${slug}:%`, `auth:${slug}:%`, `pin_slug:${slug}`),
+      .bind(`drop:${slug}:%`, `drop_dev:${slug}:%`, `pin:${slug}:%`, `auth:${slug}:%`, `pin_slug:${slug}`),
     db.prepare("DELETE FROM toilets WHERE slug = ?").bind(slug),
   ]);
 }
@@ -127,9 +127,16 @@ export async function sweepExpiredToilets(
           .bind(row.slug, row.slug),
         db
           .prepare(
-            "DELETE FROM rate_limits WHERE (bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key = ?) AND NOT EXISTS (SELECT 1 FROM toilets WHERE slug = ?)",
+            "DELETE FROM rate_limits WHERE (bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key = ?) AND NOT EXISTS (SELECT 1 FROM toilets WHERE slug = ?)",
           )
-          .bind(`drop:${row.slug}:%`, `pin:${row.slug}:%`, `auth:${row.slug}:%`, `pin_slug:${row.slug}`, row.slug),
+          .bind(
+            `drop:${row.slug}:%`,
+            `drop_dev:${row.slug}:%`,
+            `pin:${row.slug}:%`,
+            `auth:${row.slug}:%`,
+            `pin_slug:${row.slug}`,
+            row.slug,
+          ),
       ]);
     } else {
       skippedActive++;
@@ -149,6 +156,7 @@ export async function sweepExpiredToilets(
         "DELETE FROM owner_sessions WHERE created_at < ? OR NOT EXISTS (SELECT 1 FROM toilets WHERE slug = owner_sessions.toilet_slug)",
       )
       .bind(nowMs - OWNER_SESSION_TTL_MS),
+    db.prepare("DELETE FROM user_sessions WHERE expires_at < ?").bind(nowMs),
   ]);
 
   const report: SweepReport = {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BackdropType } from "@shared/catalog";
-import type { DropPooResponse, PooPublic, ToiletPublic } from "@shared/types";
+import type { AuthUser, DropPooResponse, PooPublic, ToiletPublic } from "@shared/types";
 import { PooSprite } from "../components/art/PooSprite";
 import {
   ToiletPhysicsStage,
@@ -20,10 +20,12 @@ import { NotFoundPage } from "./NotFoundPage";
 
 interface ToiletPageProps {
   slug: string;
+  authUser: AuthUser | null;
   initialOwnerToken: string | null;
   justCreated: boolean;
   sfxEnabled: boolean;
   onClearFreshToken?: () => void;
+  onToiletDeleted?: () => void;
   onBackdropResolved: (backdrop: BackdropType) => void;
   onToast: (msg: string) => void;
   onNavigate: (path: string) => void;
@@ -31,10 +33,12 @@ interface ToiletPageProps {
 
 export function ToiletPage({
   slug,
+  authUser,
   initialOwnerToken,
   justCreated,
   sfxEnabled,
   onClearFreshToken,
+  onToiletDeleted,
   onBackdropResolved,
   onToast,
   onNavigate,
@@ -61,16 +65,14 @@ export function ToiletPage({
   const loadData = useCallback(
     async (targetPage: number) => {
       try {
-        const [toiletRes, listRes] = await Promise.all([
-          api.getToilet(slug),
-          api.listPoos(slug, targetPage),
-        ]);
-        setToilet(toiletRes);
+        // Single combined Worker request returning both toilet metadata & paged poos!
+        const view = await api.getToiletView(slug, targetPage);
+        setToilet(view.toilet);
         setNotFound(false);
-        onBackdropResolved(toiletRes.backdrop);
-        setPoos(listRes.items);
-        setPage(listRes.page);
-        setTotalPages(listRes.totalPages);
+        onBackdropResolved(view.toilet.backdrop);
+        setPoos(view.poos.items);
+        setPage(view.poos.page);
+        setTotalPages(view.poos.totalPages);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           setNotFound(true);
@@ -81,8 +83,17 @@ export function ToiletPage({
         setLoading(false);
       }
     },
-    [slug, onBackdropResolved, onToast],
+    [slug, onBackdropResolved, onToast, t.errorGeneric],
   );
+
+  // Sync browser tab title cleanly since browser navigations serve static index.html
+  useEffect(() => {
+    if (!toilet) return;
+    document.title = `💩 ${t.toiletTitle(toilet.ownerName)} — ${t.appName}`;
+    return () => {
+      document.title = `${t.appName}`;
+    };
+  }, [toilet, t]);
 
   // Claim #key= from URL hash once, exchange for HttpOnly cookie, and immediately strip hash
   useEffect(() => {
@@ -351,6 +362,7 @@ export function ToiletPage({
       <OwnerKeySheet
         open={ownerSheetOpen}
         toilet={toilet}
+        authUser={authUser}
         shareUrl={shareUrl}
         ownerToken={ownerToken}
         onClose={() => {
@@ -368,6 +380,7 @@ export function ToiletPage({
         onDownloadStoryCard={handleStoryCard}
         onDeleted={() => {
           forgetToilet(slug);
+          onToiletDeleted?.();
           onNavigate("/");
         }}
         onLogout={handleLogout}
