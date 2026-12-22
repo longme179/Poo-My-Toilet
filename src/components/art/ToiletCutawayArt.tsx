@@ -248,6 +248,9 @@ export const BOWL_THEMES: Record<BowlStyle, BowlVisualTheme> = {
 
 const INK = "#111111";
 
+const STRAP_PATH =
+  "M236 326 L236 364 C236 383, 224 388, 215 373 C206 356, 198 344, 186 346 C174 348, 172 364, 176 384 L179 414 L208 414 L205 382 C204 373, 210 373, 215 383 C226 406, 282 408, 282 366 L282 326 Z";
+
 /** Reusable SVG defs for textured material fill, cel-shading gradients & metallic hardware */
 export function ToiletSvgDefs({ bowlStyle, uid }: { bowlStyle: BowlStyle; uid: string }) {
   const th = BOWL_THEMES[bowlStyle];
@@ -310,12 +313,24 @@ export function ToiletSvgDefs({ bowlStyle, uid }: { bowlStyle: BowlStyle; uid: s
         <stop offset="50%" stopColor="#eab308" />
         <stop offset="100%" stopColor="#854d0e" />
       </linearGradient>
+
+      <clipPath id={`strap-clip-${uid}`}>
+        <path d={STRAP_PATH} />
+      </clipPath>
     </defs>
   );
 }
 
 /** Layer 1: Sculpted Architectural Back Cutaway Toilet (supply valve, tapered tank, flared pedestal, S-trap & inner glazed cavity) */
-export function ToiletCutawayBack({ bowlStyle, uid }: { bowlStyle: BowlStyle; uid: string }) {
+export function ToiletCutawayBack({
+  bowlStyle,
+  uid,
+  waterColor = "#7de2ff",
+}: {
+  bowlStyle: BowlStyle;
+  uid: string;
+  waterColor?: string;
+}) {
   const th = BOWL_THEMES[bowlStyle];
   const texFill = `url(#tex-${uid})`;
   const metalFill = `url(#metal-${uid})`;
@@ -626,40 +641,42 @@ export function ToiletCutawayBack({ bowlStyle, uid }: { bowlStyle: BowlStyle; ui
         </g>
       )}
 
-      {/* SCULPTED 3D-SHADED GOOSENECK S-TRAP DRAIN PIPE (tucked cleanly inside pedestal, exits flush to FLOOR_Y=414!) */}
+      {/* SCULPTED 3D-SHADED GOOSENECK S-TRAP DRAIN PIPE (water pocket mathematically clipped to pipe interior!) */}
       <g>
+        <path d={STRAP_PATH} fill={`url(#pipe-grad-${uid})`} />
+        <g clipPath={`url(#strap-clip-${uid})`}>
+          {/* Continuous hydrostatic water-seal column stopping cleanly right at the weir peak (205, 375) */}
+          <path
+            d="M204 374 L236 374 L236 326 L284 326 L284 414 L212 414 L204 374 Z"
+            fill={waterColor}
+            opacity="0.76"
+          />
+          {/* Subtle deeper water shadow along bottom of U-bend */}
+          <path
+            d="M208 386 C226 406, 276 404, 282 370 L284 414 L212 414 Z"
+            fill="#002341"
+            opacity="0.16"
+          />
+          {/* Crisp horizontal meniscus right at the weir water level */}
+          <line x1="204" y1="375.5" x2="218" y2="375.5" stroke="#ffffff" strokeWidth="2.2" opacity="0.85" />
+          <line x1="204" y1="374" x2="218" y2="374" stroke={INK} strokeWidth="1.4" opacity="0.5" />
+          {/* Inner S-trap specular glazed belly curve */}
+          <path
+            d="M271 334 L271 364 C271 388, 248 398, 228 393"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            opacity={th.isDarkShell ? "0.42" : "0.6"}
+          />
+        </g>
+        {/* Crisp bold ink pipe outline painted ON TOP of clipped water so zero overhang is possible */}
         <path
-          d="M236 326
-             L236 364
-             C236 382, 224 388, 215 374
-             C207 360, 200 348, 188 350
-             C176 352, 173 368, 177 386
-             L180 414
-             L210 414
-             L207 392
-             C206 385, 211 386, 216 394
-             C229 412, 282 408, 282 366
-             L282 326 Z"
-          fill={`url(#pipe-grad-${uid})`}
+          d={STRAP_PATH}
+          fill="none"
           stroke={INK}
           strokeWidth="3.2"
           strokeLinejoin="round"
-        />
-        {/* Luminous miniature water-seal pocket tucked inside gooseneck weir */}
-        <path
-          d="M200 364 C207 376, 216 394, 240 394 C260 394, 272 380, 276 360 L240 360 C236 376, 223 382, 215 370 Z"
-          fill="#67e8f9"
-          opacity="0.62"
-        />
-        <line x1="198" y1="364" x2="216" y2="364" stroke="#0e7490" strokeWidth="1.8" opacity="0.72" />
-        {/* Inner S-trap specular glazed belly curve */}
-        <path
-          d="M271 334 L271 364 C271 388, 248 398, 228 394"
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          opacity={th.isDarkShell ? "0.42" : "0.6"}
         />
       </g>
 

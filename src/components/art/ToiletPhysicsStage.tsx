@@ -611,7 +611,7 @@ export const ToiletPhysicsStage = forwardRef<ToiletPhysicsStageHandle, ToiletPhy
             {/* Crisp ink horizon floor line aligning physics FLOOR_Y with backdrop tiles */}
             <line x1="0" y1={FLOOR_Y} x2={STAGE_W} y2={FLOOR_Y} stroke="#111111" strokeWidth="3.2" />
             <TankTopperArt topper={topper} />
-            <ToiletCutawayBack bowlStyle={bowlStyle} uid={uid} />
+            <ToiletCutawayBack bowlStyle={bowlStyle} uid={uid} waterColor={clog.waterColor} />
           </svg>
 
           {/* LAYER 2: Back Water Body Canvas (depth gradient + animated caustics) */}
