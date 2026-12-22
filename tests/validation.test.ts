@@ -19,7 +19,7 @@ describe("shared/validation", () => {
         backdrop: "nightclub",
         unlockMode: "clog",
         unlockCount: 5,
-        pin: "1234",
+        pin: "123456",
       },
       now,
     );
@@ -27,8 +27,21 @@ describe("shared/validation", () => {
     if (valid.ok) {
       expect(valid.value.ownerName).toBe("Long");
       expect(valid.value.unlockCount).toBe(5);
-      expect(valid.value.pin).toBe("1234");
+      expect(valid.value.pin).toBe("123456");
     }
+
+    const fourCharNewPin = validateCreateToilet(
+      {
+        ownerName: "Long",
+        bowlStyle: "classic",
+        topper: "duck",
+        backdrop: "subway",
+        unlockMode: "instant",
+        pin: "1234",
+      },
+      now,
+    );
+    expect(fourCharNewPin.ok).toBe(false);
 
     const pastDate = validateCreateToilet(
       {

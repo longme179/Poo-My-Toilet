@@ -25,8 +25,12 @@ import {
   verifyPin,
 } from "../lib/crypto";
 import { purgeToiletByOwner, touchToiletActivity } from "../lib/expiry";
-import { errorJson, getClientIp, json, readBoundedJson } from "../lib/http";
-import { checkRateLimit, cleanupExpiredRateLimits } from "../lib/rateLimit";
+import { errorJson, hashClientIp, json, readBoundedJson } from "../lib/http";
+import {
+  checkFixedBucketRateLimit,
+  checkRateLimit,
+  cleanupExpiredRateLimits,
+} from "../lib/rateLimit";
 
 export interface ToiletRow {
   slug: string;
@@ -128,7 +132,7 @@ export async function handleCreateToilet(
   env: Env,
   ctx: ExecutionContext,
 ): Promise<Response> {
-  const limit = await checkRateLimit(env.DB, request, "create_toilet", 5, 60 * 60 * 1000);
+  const limit = await checkRateLimit(env.DB, request, env, "create_toilet", 5, 60 * 60 * 1000);
   if (!limit.allowed) {
     return errorJson(
       429,
@@ -149,12 +153,12 @@ export async function handleCreateToilet(
   }
   const input = validated.value;
 
-  const ipHash = (await sha256Hex(`pmt-ip:${getClientIp(request)}`)).slice(0, 32);
+  const ipHash = await hashClientIp(request, env, 32);
   const existingDeviceToken = readDeviceTokenFromRequest(request);
   const deviceToken = existingDeviceToken ?? generateToken(32);
   const deviceTokenHash = await sha256Hex(deviceToken);
 
-  // 1. Enforce 1 active toilet per device (return their own slug so UI can open it directly!)
+  // Fast pre-checks for friendly responses (authoritative race-free enforcement is UNIQUE INDEX below)
   if (existingDeviceToken) {
     const owned = await env.DB
       .prepare("SELECT slug FROM toilets WHERE device_token_hash = ? LIMIT 1")
@@ -170,7 +174,6 @@ export async function handleCreateToilet(
     }
   }
 
-  // 2. Enforce 1 active toilet per IP (never leak another device's slug for shared Wi-Fi privacy!)
   const existingByIp = await env.DB
     .prepare("SELECT slug FROM toilets WHERE creator_ip_hash = ? LIMIT 1")
     .bind(ipHash)
@@ -187,49 +190,67 @@ export async function handleCreateToilet(
   const ownerTokenHash = await sha256Hex(ownerToken);
   const pinHash = input.pin ? await hashPin(input.pin) : null;
 
-  // Retry slug generation on rare collision
+  // Atomically insert with DB-level UNIQUE enforcement against concurrent creation races
   let slug = "";
   for (let attempt = 0; attempt < 5; attempt++) {
     const candidate = generateSlug(8);
-    const existing = await env.DB
-      .prepare("SELECT 1 AS ok FROM toilets WHERE slug = ?")
-      .bind(candidate)
-      .first<{ ok: number }>();
-    if (!existing) {
+    try {
+      await env.DB
+        .prepare(
+          `INSERT INTO toilets (
+            slug, owner_name, bowl_style, topper, backdrop,
+            unlock_mode, unlock_at, unlock_count, force_unlocked, is_closed,
+            owner_token_hash, pin_hash, created_at, last_active_at,
+            creator_ip_hash, device_token_hash
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          candidate,
+          input.ownerName,
+          input.bowlStyle,
+          input.topper,
+          input.backdrop,
+          input.unlockMode,
+          input.unlockAt ?? null,
+          input.unlockCount ?? null,
+          ownerTokenHash,
+          pinHash,
+          nowMs,
+          nowMs,
+          ipHash,
+          deviceTokenHash,
+        )
+        .run();
       slug = candidate;
       break;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.includes("UNIQUE constraint failed")) throw err;
+      if (msg.includes("device_token_hash")) {
+        const owned = await env.DB
+          .prepare("SELECT slug FROM toilets WHERE device_token_hash = ? LIMIT 1")
+          .bind(deviceTokenHash)
+          .first<{ slug: string }>();
+        return errorJson(
+          409,
+          "TOILET_LIMIT_REACHED",
+          "You already have an active toilet on this device. Delete it first to build a new one!",
+          owned ? { existingSlug: owned.slug } : undefined,
+        );
+      }
+      if (msg.includes("creator_ip_hash")) {
+        return errorJson(
+          409,
+          "IP_TOILET_LIMIT",
+          "Only 1 active toilet is allowed per IP address. Delete your old toilet (or switch off shared Wi-Fi) to create a new one.",
+        );
+      }
+      // Rare slug primary-key collision -> retry loop
     }
   }
   if (!slug) {
     return errorJson(500, "SLUG_COLLISION", "Could not allocate a unique toilet link");
   }
-
-  await env.DB
-    .prepare(
-      `INSERT INTO toilets (
-        slug, owner_name, bowl_style, topper, backdrop,
-        unlock_mode, unlock_at, unlock_count, force_unlocked, is_closed,
-        owner_token_hash, pin_hash, created_at, last_active_at,
-        creator_ip_hash, device_token_hash
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      slug,
-      input.ownerName,
-      input.bowlStyle,
-      input.topper,
-      input.backdrop,
-      input.unlockMode,
-      input.unlockAt ?? null,
-      input.unlockCount ?? null,
-      ownerTokenHash,
-      pinHash,
-      nowMs,
-      nowMs,
-      ipHash,
-      deviceTokenHash,
-    )
-    .run();
 
   ctx.waitUntil(cleanupExpiredRateLimits(env.DB, 2 * 60 * 60 * 1000, nowMs));
 
@@ -347,10 +368,25 @@ export async function handleUpdateToilet(
   sets.push("last_active_at = MAX(COALESCE(last_active_at, 0), ?)");
   binds.push(Date.now());
   binds.push(slug);
-  await env.DB
-    .prepare(`UPDATE toilets SET ${sets.join(", ")} WHERE slug = ?`)
-    .bind(...binds)
-    .run();
+  const statements: D1PreparedStatement[] = [
+    env.DB.prepare(`UPDATE toilets SET ${sets.join(", ")} WHERE slug = ?`).bind(...binds),
+  ];
+
+  // Revoke all other PIN sessions whenever the owner updates their Recovery PIN
+  if (patch.pin !== undefined) {
+    const callerToken = readOwnerTokenFromRequest(request, slug);
+    if (callerToken) {
+      const callerHash = await sha256Hex(callerToken);
+      statements.push(
+        env.DB
+          .prepare("DELETE FROM owner_sessions WHERE toilet_slug = ? AND token_hash != ?")
+          .bind(slug, callerHash),
+      );
+    } else {
+      statements.push(env.DB.prepare("DELETE FROM owner_sessions WHERE toilet_slug = ?").bind(slug));
+    }
+  }
+  await env.DB.batch(statements);
 
   const updated = await loadToiletRow(env.DB, slug);
   if (!updated) return errorJson(404, "NOT_FOUND", "Toilet not found");
@@ -396,6 +432,20 @@ export async function handleOwnerAuth(
   const validated = validateAuthPayload(parsed.data);
   if (!validated.ok) return errorJson(400, validated.code, validated.error);
 
+  // Throttle token & device auth attempts to prevent unthrottled D1 hammering
+  if (validated.value.useDevice || validated.value.ownerToken) {
+    const authLimit = await checkRateLimit(env.DB, request, env, `auth:${slug}`, 20, 15 * 60 * 1000);
+    if (!authLimit.allowed) {
+      return errorJson(
+        429,
+        "RATE_LIMITED",
+        "Too many sign-in attempts. Try again later.",
+        { retryAfterSec: authLimit.retryAfterSec },
+        { "Retry-After": String(authLimit.retryAfterSec) },
+      );
+    }
+  }
+
   // Passwordless Device Auto-Unlock path (e.g. exiting Preview-as-Friend on creator's own device)
   if (validated.value.useDevice) {
     const deviceToken = readDeviceTokenFromRequest(request);
@@ -429,19 +479,23 @@ export async function handleOwnerAuth(
     );
   }
 
-  // Recovery PIN path (strictly rate-limited)
+  // Recovery PIN path — dual-layer rate limit: per-IP (5/15m) + global per-slug (15/1h)
   if (!row.pin_hash) {
     return errorJson(400, "NO_PIN_SET", "This toilet does not have a Recovery PIN set");
   }
 
-  const limit = await checkRateLimit(env.DB, request, `pin:${slug}`, 5, 15 * 60 * 1000);
-  if (!limit.allowed) {
+  const [ipLimit, slugLimit] = await Promise.all([
+    checkRateLimit(env.DB, request, env, `pin:${slug}`, 5, 15 * 60 * 1000),
+    checkFixedBucketRateLimit(env.DB, `pin_slug:${slug}`, 15, 60 * 60 * 1000),
+  ]);
+  if (!ipLimit.allowed || !slugLimit.allowed) {
+    const retryAfterSec = Math.max(ipLimit.retryAfterSec, slugLimit.retryAfterSec);
     return errorJson(
       429,
       "RATE_LIMITED",
       "Too many PIN attempts. Try again later.",
-      { retryAfterSec: limit.retryAfterSec },
-      { "Retry-After": String(limit.retryAfterSec) },
+      { retryAfterSec },
+      { "Retry-After": String(retryAfterSec) },
     );
   }
 

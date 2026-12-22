@@ -3,6 +3,7 @@ import {
   BOWL_STYLES,
   GARNISHES,
   INACTIVE_TTL_MS,
+  LEGACY_MIN_PIN_LEN,
   MAX_CLOG_GOAL,
   MAX_MESSAGE_LEN,
   MAX_NAME_LEN,
@@ -273,7 +274,7 @@ export function validateAuthPayload(raw: unknown): ValidationResult<AuthRequest>
   if (ownerToken.length >= 16 && ownerToken.length <= 128) {
     return { ok: true, value: { ownerToken } };
   }
-  if (pin.length >= MIN_PIN_LEN && pin.length <= MAX_PIN_LEN) {
+  if (pin.length >= LEGACY_MIN_PIN_LEN && pin.length <= MAX_PIN_LEN) {
     return { ok: true, value: { pin } };
   }
   return { ok: false, code: "INVALID_CREDENTIALS", error: "Provide a valid owner key or recovery PIN" };

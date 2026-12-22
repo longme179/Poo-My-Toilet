@@ -6,6 +6,7 @@ import {
   MAX_NAME_LEN,
   MAX_PIN_LEN,
   MIN_CLOG_GOAL,
+  MIN_PIN_LEN,
   TOPPERS,
   UNLOCK_MODES,
   type BackdropType,
@@ -138,7 +139,6 @@ export function HomePage({
         slug: res.slug,
         ownerName: res.toilet.ownerName,
         bowlStyle: res.toilet.bowlStyle,
-        ownerToken: res.ownerToken,
       });
       onCreated(res.slug, res.ownerToken);
     } catch (err) {
@@ -368,6 +368,7 @@ export function HomePage({
             <NeoInput
               id="recovery-pin"
               type="password"
+              minLength={MIN_PIN_LEN}
               maxLength={MAX_PIN_LEN}
               placeholder={t.pinPlaceholder}
               value={pin}

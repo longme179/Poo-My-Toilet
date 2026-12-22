@@ -14,7 +14,7 @@ import { NeoBadge, NeoButton, NeoCard } from "../components/ui/NeoPrimitives";
 import { useI18n } from "../i18n/useI18n";
 import { api, ApiError } from "../lib/api";
 import { playFlush, playPaperUnroll, playPlop, playWaterTap } from "../lib/sound";
-import { forgetToilet, getSavedOwnerToken, rememberToilet } from "../lib/storage";
+import { forgetToilet, rememberToilet } from "../lib/storage";
 import { downloadInviteStoryCard } from "../lib/storyCard";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -23,6 +23,7 @@ interface ToiletPageProps {
   initialOwnerToken: string | null;
   justCreated: boolean;
   sfxEnabled: boolean;
+  onClearFreshToken?: () => void;
   onBackdropResolved: (backdrop: BackdropType) => void;
   onToast: (msg: string) => void;
   onNavigate: (path: string) => void;
@@ -33,6 +34,7 @@ export function ToiletPage({
   initialOwnerToken,
   justCreated,
   sfxEnabled,
+  onClearFreshToken,
   onBackdropResolved,
   onToast,
   onNavigate,
@@ -47,9 +49,8 @@ export function ToiletPage({
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  const [ownerToken, setOwnerToken] = useState<string | null>(
-    () => initialOwnerToken ?? getSavedOwnerToken(slug),
-  );
+  // Ephemeral one-time in-memory display right after creation (never stored in localStorage)
+  const [ownerToken, setOwnerToken] = useState<string | null>(() => initialOwnerToken);
   const [dropOpen, setDropOpen] = useState(false);
   const [ownerSheetOpen, setOwnerSheetOpen] = useState(justCreated);
   const [notesDrawerOpen, setNotesDrawerOpen] = useState(false);
@@ -95,12 +96,10 @@ export function ToiletPage({
         try {
           const authRes = await api.authOwner(slug, { ownerToken: keyFromHash });
           if (!cancelled) {
-            setOwnerToken(keyFromHash);
             rememberToilet({
               slug,
               ownerName: authRes.toilet.ownerName,
               bowlStyle: authRes.toilet.bowlStyle,
-              ownerToken: keyFromHash,
             });
             onToast(t.pinSuccessToast);
           }
@@ -182,6 +181,8 @@ export function ToiletPage({
   };
 
   const handleLogout = async () => {
+    setOwnerToken(null);
+    onClearFreshToken?.();
     await api.logoutOwner(slug);
     setOwnerSheetOpen(false);
     await loadData(page);
@@ -352,7 +353,13 @@ export function ToiletPage({
         toilet={toilet}
         shareUrl={shareUrl}
         ownerToken={ownerToken}
-        onClose={() => setOwnerSheetOpen(false)}
+        onClose={() => {
+          setOwnerSheetOpen(false);
+          if (ownerToken) {
+            setOwnerToken(null);
+            onClearFreshToken?.();
+          }
+        }}
         onToast={onToast}
         onToiletChanged={(updated) => {
           setToilet(updated);

@@ -1,3 +1,4 @@
+import { OWNER_SESSION_TTL_MS } from "@shared/catalog";
 import { constantTimeEqualHex, sha256Hex } from "./crypto";
 
 export interface ToiletAuthRow {
@@ -76,9 +77,12 @@ export async function isRequestOwner(
     if (constantTimeEqualHex(tokenHash, toilet.owner_token_hash)) {
       return true;
     }
+    const minCreatedAt = Date.now() - OWNER_SESSION_TTL_MS;
     const session = await db
-      .prepare("SELECT 1 AS ok FROM owner_sessions WHERE token_hash = ? AND toilet_slug = ?")
-      .bind(tokenHash, toilet.slug)
+      .prepare(
+        "SELECT 1 AS ok FROM owner_sessions WHERE token_hash = ? AND toilet_slug = ? AND created_at >= ?",
+      )
+      .bind(tokenHash, toilet.slug, minCreatedAt)
       .first<{ ok: number }>();
     if (session?.ok === 1) return true;
   }

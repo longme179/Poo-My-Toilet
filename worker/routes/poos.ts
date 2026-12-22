@@ -1,4 +1,4 @@
-import { POOS_PER_PAGE, type GarnishType, type PooType } from "@shared/catalog";
+import { MAX_POOS_PER_TOILET, POOS_PER_PAGE, type GarnishType, type PooType } from "@shared/catalog";
 import type { DropPooResponse, PooListResponse, PooPublic, UnlockState } from "@shared/types";
 import { computeUnlockState, validateDropPoo } from "@shared/validation";
 import { isRequestOwner } from "../lib/auth";
@@ -126,6 +126,7 @@ export async function handleDropPoo(
   const perToiletLimit = await checkRateLimit(
     env.DB,
     request,
+    env,
     `drop:${slug}`,
     3,
     10 * 60 * 1000,
@@ -140,7 +141,7 @@ export async function handleDropPoo(
     );
   }
 
-  const globalLimit = await checkRateLimit(env.DB, request, "drop_global", 8, 10 * 60 * 1000);
+  const globalLimit = await checkRateLimit(env.DB, request, env, "drop_global", 8, 10 * 60 * 1000);
   if (!globalLimit.allowed) {
     return errorJson(
       429,
@@ -155,32 +156,46 @@ export async function handleDropPoo(
   const id = generatePooId();
   const slotSeed = generateSlotSeed();
 
-  await env.DB.batch([
-    env.DB
-      .prepare(
-        `INSERT INTO poos (
-          id, toilet_slug, poo_type, garnish, sender_name,
-          is_anonymous, is_secret, message, slot_seed, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  // Atomically enforce MAX_POOS_PER_TOILET (500) at the DB level without TOCTOU races
+  const insertRes = await env.DB
+    .prepare(
+      `INSERT INTO poos (
+        id, toilet_slug, poo_type, garnish, sender_name,
+        is_anonymous, is_secret, message, slot_seed, created_at
       )
-      .bind(
-        id,
-        slug,
-        input.pooType,
-        input.garnish,
-        input.senderName,
-        input.isAnonymous ? 1 : 0,
-        1,
-        input.message,
-        slotSeed,
-        nowMs,
-      ),
-    env.DB
-      .prepare(
-        "UPDATE toilets SET last_active_at = MAX(COALESCE(last_active_at, 0), ?) WHERE slug = ?",
-      )
-      .bind(nowMs, slug),
-  ]);
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE (SELECT COUNT(*) FROM poos WHERE toilet_slug = ?) < ?`,
+    )
+    .bind(
+      id,
+      slug,
+      input.pooType,
+      input.garnish,
+      input.senderName,
+      input.isAnonymous ? 1 : 0,
+      1,
+      input.message,
+      slotSeed,
+      nowMs,
+      slug,
+      MAX_POOS_PER_TOILET,
+    )
+    .run();
+
+  if ((insertRes.meta?.changes ?? 0) === 0) {
+    return errorJson(
+      409,
+      "TOILET_FULL",
+      `This toilet is completely full (${MAX_POOS_PER_TOILET} drops max)! Ask the owner to flush some space.`,
+    );
+  }
+
+  await env.DB
+    .prepare(
+      "UPDATE toilets SET last_active_at = MAX(COALESCE(last_active_at, 0), ?) WHERE slug = ?",
+    )
+    .bind(nowMs, slug)
+    .run();
 
   const [pooCount, isOwner] = await Promise.all([
     countPoos(env.DB, slug),

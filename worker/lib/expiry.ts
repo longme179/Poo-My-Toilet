@@ -1,6 +1,7 @@
 import {
   INACTIVE_TTL_MS,
   MIN_VALID_EPOCH_MS,
+  OWNER_SESSION_TTL_MS,
   POST_UNLOCK_GRACE_MS,
 } from "@shared/catalog";
 import { isValidSlug } from "./auth";
@@ -22,8 +23,10 @@ export async function purgeToiletByOwner(db: D1Database, slug: string): Promise<
     db.prepare("DELETE FROM poos WHERE toilet_slug = ?").bind(slug),
     db.prepare("DELETE FROM owner_sessions WHERE toilet_slug = ?").bind(slug),
     db
-      .prepare("DELETE FROM rate_limits WHERE bucket_key LIKE ? OR bucket_key LIKE ?")
-      .bind(`drop:${slug}:%`, `pin:${slug}:%`),
+      .prepare(
+        "DELETE FROM rate_limits WHERE bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key = ?",
+      )
+      .bind(`drop:${slug}:%`, `pin:${slug}:%`, `auth:${slug}:%`, `pin_slug:${slug}`),
     db.prepare("DELETE FROM toilets WHERE slug = ?").bind(slug),
   ]);
 }
@@ -124,9 +127,9 @@ export async function sweepExpiredToilets(
           .bind(row.slug, row.slug),
         db
           .prepare(
-            "DELETE FROM rate_limits WHERE (bucket_key LIKE ? OR bucket_key LIKE ?) AND NOT EXISTS (SELECT 1 FROM toilets WHERE slug = ?)",
+            "DELETE FROM rate_limits WHERE (bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key LIKE ? OR bucket_key = ?) AND NOT EXISTS (SELECT 1 FROM toilets WHERE slug = ?)",
           )
-          .bind(`drop:${row.slug}:%`, `pin:${row.slug}:%`, row.slug),
+          .bind(`drop:${row.slug}:%`, `pin:${row.slug}:%`, `auth:${row.slug}:%`, `pin_slug:${row.slug}`, row.slug),
       ]);
     } else {
       skippedActive++;
@@ -141,9 +144,11 @@ export async function sweepExpiredToilets(
 
   await db.batch([
     db.prepare("DELETE FROM poos WHERE NOT EXISTS (SELECT 1 FROM toilets WHERE slug = poos.toilet_slug)"),
-    db.prepare(
-      "DELETE FROM owner_sessions WHERE NOT EXISTS (SELECT 1 FROM toilets WHERE slug = owner_sessions.toilet_slug)",
-    ),
+    db
+      .prepare(
+        "DELETE FROM owner_sessions WHERE created_at < ? OR NOT EXISTS (SELECT 1 FROM toilets WHERE slug = owner_sessions.toilet_slug)",
+      )
+      .bind(nowMs - OWNER_SESSION_TTL_MS),
   ]);
 
   const report: SweepReport = {

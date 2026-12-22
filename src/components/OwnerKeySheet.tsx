@@ -49,12 +49,13 @@ export function OwnerKeySheet({
     { year: "numeric", month: "short", day: "numeric" },
   );
 
-  const copyText = async (value: string) => {
+  const copyText = async (value: string, isSecret = false) => {
     try {
       await navigator.clipboard.writeText(value);
       onToast(t.copiedToast);
     } catch {
-      onToast(value);
+      // Never render private Golden Plunger links inside a visible toast
+      onToast(isSecret ? t.copyManualHint : value);
     }
   };
 
@@ -141,22 +142,6 @@ export function OwnerKeySheet({
     }
   };
 
-  const handleQuickSavedKey = async () => {
-    if (!ownerToken) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api.authOwner(toilet.slug, { ownerToken });
-      onToiletChanged(res.toilet);
-      onToast(t.pinSuccessToast);
-      onClose();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.errorGeneric);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <NeoDialog open={open} onClose={onClose} title={toilet.isOwner ? t.ownerSheetTitle : t.pinLoginTitle}>
       <div className="mb-4 flex items-center justify-between gap-2 border-b-2 border-border pb-3">
@@ -199,7 +184,7 @@ export function OwnerKeySheet({
                   onFocus={(e) => e.currentTarget.select()}
                   className="!bg-white !text-black font-mono text-xs"
                 />
-                <NeoButton variant="accent" size="sm" onClick={() => copyText(goldenLink)}>
+                <NeoButton variant="accent" size="sm" onClick={() => copyText(goldenLink, true)}>
                   {t.copyBtn}
                 </NeoButton>
               </div>
@@ -284,11 +269,6 @@ export function OwnerKeySheet({
           <NeoButton variant="accent" fullWidth disabled={busy} onClick={handleDeviceUnlock}>
             {t.deviceAutoUnlockBtn}
           </NeoButton>
-          {ownerToken && (
-            <NeoButton variant="default" fullWidth disabled={busy} onClick={handleQuickSavedKey}>
-              🔑 {t.pinLoginBtn}
-            </NeoButton>
-          )}
           <p className="m-0 text-xs sm:text-sm font-semibold text-muted-foreground">{t.pinLoginPrompt}</p>
           <form onSubmit={handleSignIn} className="flex flex-col gap-2.5">
             <NeoInput

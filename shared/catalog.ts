@@ -85,13 +85,16 @@ export type UnlockMode = (typeof UNLOCK_MODES)[number];
 
 // shortcut: caps simultaneous physics rigid bodies to 100 per batch for mobile 60fps; upgrade to instanced canvas if >100 needed at once
 export const POOS_PER_PAGE = 100;
+export const MAX_POOS_PER_TOILET = 500;
 export const MAX_NAME_LEN = 24;
 export const MAX_SENDER_NAME_LEN = 100;
 export const MAX_MESSAGE_LEN = 500;
 export const MIN_CLOG_GOAL = 3;
 export const MAX_CLOG_GOAL = 100;
-export const MIN_PIN_LEN = 4;
+export const MIN_PIN_LEN = 6;
+export const LEGACY_MIN_PIN_LEN = 4; // Backward-compat floor for login on existing 4-char PINs
 export const MAX_PIN_LEN = 16;
+export const OWNER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const MAX_UNLOCK_FUTURE_MS = 366 * 24 * 60 * 60 * 1000;
 export const MAX_BODY_BYTES = 8 * 1024;
 export const INACTIVE_TTL_DAYS = 30;

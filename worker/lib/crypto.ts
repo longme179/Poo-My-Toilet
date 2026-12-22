@@ -44,12 +44,19 @@ export function constantTimeEqualHex(a: string, b: string): boolean {
   return constantTimeEqualBytes(bytesA, bytesB);
 }
 
+/** Unbiased slug generator using rejection sampling (avoids 256 % 31 modulo bias) */
 export function generateSlug(length = 8): string {
-  const bytes = new Uint8Array(length);
-  crypto.getRandomValues(bytes);
+  const alphaLen = SLUG_ALPHABET.length; // 31
+  const maxUnbiased = Math.floor(256 / alphaLen) * alphaLen; // 248
+  const buf = new Uint8Array(Math.max(16, length * 2));
   let slug = "";
-  for (let i = 0; i < length; i++) {
-    slug += SLUG_ALPHABET[bytes[i] % SLUG_ALPHABET.length];
+  while (slug.length < length) {
+    crypto.getRandomValues(buf);
+    for (let i = 0; i < buf.length && slug.length < length; i++) {
+      if (buf[i] < maxUnbiased) {
+        slug += SLUG_ALPHABET[buf[i] % alphaLen];
+      }
+    }
   }
   return slug;
 }
@@ -65,15 +72,32 @@ export function generatePooId(): string {
 }
 
 export function generateSlotSeed(): number {
+  const range = 10_000;
+  const maxUnbiased = Math.floor(0x1_0000_0000 / range) * range;
   const buf = new Uint32Array(1);
-  crypto.getRandomValues(buf);
-  return buf[0] % 10_000;
+  while (true) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < maxUnbiased) return buf[0] % range;
+  }
 }
 
 export async function sha256Hex(value: string): Promise<string> {
   const data = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return toHex(new Uint8Array(digest));
+}
+
+export async function hmacSha256Hex(secret: string, value: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(value));
+  return toHex(new Uint8Array(sig));
 }
 
 async function derivePbkdf2(pin: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {

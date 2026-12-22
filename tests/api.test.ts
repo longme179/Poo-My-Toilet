@@ -15,7 +15,9 @@ const SCHEMA_SQL =
   "\n" +
   readFileSync(new URL("../migrations/0002_auto_expiry.sql", import.meta.url), "utf8") +
   "\n" +
-  readFileSync(new URL("../migrations/0003_device_ip_limit.sql", import.meta.url), "utf8");
+  readFileSync(new URL("../migrations/0003_device_ip_limit.sql", import.meta.url), "utf8") +
+  "\n" +
+  readFileSync(new URL("../migrations/0004_security_hardening.sql", import.meta.url), "utf8");
 
 function getCookiePair(res: Response, namePrefix: string): string {
   const cookies = res.headers.getSetCookie?.() ?? [res.headers.get("set-cookie") ?? ""];
@@ -83,6 +85,7 @@ function createTestDb() {
 function makeEnv(db: D1Database): Env {
   return {
     DB: db,
+    IP_HASH_SECRET: "vitest-api-secret-key-256bit",
     ASSETS: {
       async fetch() {
         return new Response("<html><head><title>Default</title></head><body>SPA</body></html>", {

@@ -102,6 +102,7 @@ export interface TranslationDict {
   goldenLinkLabel: string;
   copyBtn: string;
   copiedToast: string;
+  copyManualHint: string;
   stallDoorLabel: string;
   stallOpenStatus: string;
   stallClosedStatus: string;
@@ -162,7 +163,7 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     unlockDateLabel: "Unlock Date & Time",
     clogGoalLabel: "Poos needed to unclog",
     pinLabel: "Recovery PIN (Optional)",
-    pinPlaceholder: "4-16 chars (optional)",
+    pinPlaceholder: "6-16 chars (optional)",
     pinHint: "This device auto-logs you in without a password! Set a PIN or save your Golden Link for other devices.",
     installToiletCta: "🚽 Install My Toilet!",
     installing: "Installing plumbing...",
@@ -218,11 +219,12 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     tpFlushCta: "🗑️ Flush This Turd",
     tpFlushedToast: "WHOOSH! Flushed down the drain.",
     ownerSheetTitle: "🔑 Golden Plunger Controls",
-    goldenKeyWarn: "Save your Private Owner Link! Never share it publicly — anyone with it can read secret notes and flush poos.",
+    goldenKeyWarn: "Shown ONCE right after creation! Save your Private Owner Link now if you want to log in on another device — never share it publicly.",
     friendLinkLabel: "Friend Share Link (Post Everywhere!)",
     goldenLinkLabel: "Private Golden Plunger Link (Keep Secret!)",
     copyBtn: "Copy",
     copiedToast: "Copied to clipboard!",
+    copyManualHint: "Clipboard blocked — select and copy directly from the box.",
     stallDoorLabel: "Stall Door Status",
     stallOpenStatus: "Open — Friends can drop poos",
     stallClosedStatus: "Locked — Submissions paused",
@@ -349,7 +351,7 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     unlockDateLabel: "Ngày giờ mở khóa",
     clogGoalLabel: "Số cục cần để nghẹt bồn",
     pinLabel: "Mã PIN khôi phục (Tuỳ chọn)",
-    pinPlaceholder: "4-16 ký tự để đăng nhập máy khác",
+    pinPlaceholder: "6-16 ký tự để đăng nhập máy khác",
     pinHint: "Thiết bị này tự động đăng nhập không cần mật khẩu! Đặt PIN hoặc lưu Link Vàng để mở trên máy khác.",
     installToiletCta: "🚽 Lắp Bồn Cầu Ngay!",
     installing: "Đang nối ống nước...",
@@ -405,11 +407,12 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     tpFlushCta: "🗑️ Xả Bỏ Cục Này",
     tpFlushedToast: "ÀO! Đã xả trôi ra biển lớn.",
     ownerSheetTitle: "🔑 Cài Đặt Chủ Bồn",
-    goldenKeyWarn: "Giữ kỹ Link Chủ Bồn! Đừng gửi công khai — ai có link sẽ đọc được hết tin nhắn và xóa được cục trong bồn.",
+    goldenKeyWarn: "Link này chỉ hiện 1 lần ngay sau khi tạo! Hãy lưu lại nếu muốn đăng nhập trên máy khác — tuyệt đối không chia sẻ công khai.",
     friendLinkLabel: "Link Rủ Bạn Bè (Đăng Story / Messenger)",
     goldenLinkLabel: "Link Chủ Bồn Bí Mật (Giữ Riêng!)",
     copyBtn: "Sao chép",
     copiedToast: "Đã sao chép!",
+    copyManualHint: "Trình duyệt chặn tự động sao chép — hãy bôi đen và copy trực tiếp trong ô.",
     stallDoorLabel: "Trạng Thái Cửa WC",
     stallOpenStatus: "Đang mở — Bạn bè vào thả thoải mái",
     stallClosedStatus: "Đã chốt cửa — Tạm dừng nhận cục",

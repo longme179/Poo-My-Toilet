@@ -41,6 +41,7 @@ function AppInner() {
   const navigate = useCallback((path: string) => {
     window.history.pushState(null, "", path);
     setPathname(path);
+    setFreshCreate((prev) => (prev && path === `/t/${prev.slug}` ? prev : null));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
@@ -117,6 +118,7 @@ function AppInner() {
               initialOwnerToken={freshCreate?.slug === route.slug ? freshCreate.ownerToken : null}
               justCreated={freshCreate?.slug === route.slug}
               sfxEnabled={sfxEnabled}
+              onClearFreshToken={() => setFreshCreate(null)}
               onBackdropResolved={setBackdrop}
               onToast={showToast}
               onNavigate={navigate}
