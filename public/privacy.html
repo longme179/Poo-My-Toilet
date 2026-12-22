@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — Poo My Toilet!</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root {
+        --bg: #d9f9ef;
+        --card: #ffffff;
+        --ink: #0f172a;
+        --accent: #facc15;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px 16px 56px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--ink);
+        background-color: var(--bg);
+        background-image:
+          linear-gradient(to right, rgba(0, 0, 0, 0.06) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(0, 0, 0, 0.06) 1px, transparent 1px);
+        background-size: 28px 28px;
+        line-height: 1.6;
+      }
+      main {
+        max-width: 680px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 3px solid #000;
+        border-radius: 6px;
+        box-shadow: 6px 6px 0 #000;
+        padding: 28px 24px;
+      }
+      .badge {
+        display: inline-block;
+        background: var(--accent);
+        border: 2px solid #000;
+        border-radius: 4px;
+        padding: 2px 10px;
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+      h1 { margin: 12px 0 6px; font-size: 28px; line-height: 1.2; }
+      h2 { margin: 22px 0 8px; font-size: 18px; border-bottom: 2px solid #000; padding-bottom: 4px; }
+      ul { padding-left: 20px; margin: 8px 0; }
+      li { margin: 6px 0; }
+      .meta { font-size: 13px; opacity: 0.75; margin-bottom: 16px; }
+      a.back {
+        display: inline-block;
+        margin-top: 20px;
+        padding: 10px 16px;
+        background: var(--accent);
+        color: #000;
+        font-weight: 800;
+        text-decoration: none;
+        border: 2px solid #000;
+        border-radius: 5px;
+        box-shadow: 3px 3px 0 #000;
+      }
+      a.back:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 #000; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="badge">🚽 Poo My Toilet!</span>
+      <h1>Privacy Policy / Chính Sách Quyền Riêng Tư</h1>
+      <p class="meta">Effective date: December 22, 2026 · App URL: https://poomytoilet.longme.workers.dev/</p>
+
+      <h2>1. Data We Collect</h2>
+      <ul>
+        <li>
+          <strong>Google Sign-In (Toilet Owners only):</strong> When you sign in with Google to create or manage
+          your toilet, we request only the minimal <code>openid</code> and <code>profile</code> scopes. We store
+          your Google account identifier (<code>sub</code>), public display name, and avatar URL. We do
+          <strong>not</strong> request, read, or store your email address, contacts, or Google Drive data.
+        </li>
+        <li>
+          <strong>User Content:</strong> Your toilet customization settings and the messages/poos friends leave on
+          your toilet. Dropping a poo does not require an account.
+        </li>
+        <li>
+          <strong>Security &amp; Anti-Spam:</strong> We use <code>HttpOnly</code> session/device cookies and
+          keyed HMAC-hashed IP buckets strictly for rate limiting and spam protection. Raw IP addresses are never
+          stored in the database.
+        </li>
+      </ul>
+
+      <h2>2. How We Use Data</h2>
+      <ul>
+        <li>Authenticate you as the owner of your toilet across devices so only you can read private notes or delete your toilet.</li>
+        <li>Enforce fair usage limits (1 active toilet per Google account; anti-spam rate limits).</li>
+        <li>We never sell, rent, or share user data with third-party advertisers or brokers.</li>
+      </ul>
+
+      <h2>3. Retention &amp; Deletion</h2>
+      <ul>
+        <li>
+          <strong>Instant Deletion:</strong> You can permanently delete your toilet and all messages inside it at
+          any time from the <em>Owner Controls</em> sheet.
+        </li>
+        <li>
+          <strong>Automatic 30-Day Expiry:</strong> Inactive toilets and all associated messages are automatically
+          and permanently deleted after 30 days of inactivity.
+        </li>
+        <li>
+          <strong>Session Sign-Out:</strong> Signing out immediately revokes and deletes your active session token.
+        </li>
+      </ul>
+
+      <h2>4. Contact</h2>
+      <p>
+        Questions or data deletion requests? Contact the developer via GitHub at
+        <a href="https://github.com/longme179/Poo-My-Toilet-" target="_blank" rel="noopener noreferrer">
+          github.com/longme179/Poo-My-Toilet-
+        </a>.
+      </p>
+
+      <a class="back" href="/">← Back to Poo My Toilet!</a>
+    </main>
+  </body>
+</html>

@@ -204,6 +204,13 @@ function AppInner() {
             className="underline decoration-2 underline-offset-2 hover:text-foreground"
           >
             LONGME (@longme179)
+          </a>{" "}
+          ·{" "}
+          <a
+            href="/privacy.html"
+            className="underline decoration-2 underline-offset-2 hover:text-foreground"
+          >
+            PRIVACY
           </a>
         </footer>
       </div>
