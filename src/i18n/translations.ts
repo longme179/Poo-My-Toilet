@@ -362,7 +362,7 @@ export const TRANSLATIONS: Record<Lang, TranslationDict> = {
     },
   },
   vi: {
-    appName: "Đầy Bồn Cầu Đi!",
+    appName: "Poo My Toilet!",
     tagline: "Chia sẻ bồn cầu của bạn để bạn bè vào thả cục kèm lời nhắn bí mật.",
     langName: "Tiếng Việt",
     langChanged: "Đã chuyển sang Tiếng Việt",
