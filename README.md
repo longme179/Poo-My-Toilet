@@ -89,8 +89,8 @@ flowchart LR
 ### Setup & Run
 
 ```bash
-git clone https://github.com/longme179/Poo-My-Toilet-.git
-cd Poo-My-Toilet-
+git clone https://github.com/longme179/Poo-My-Toilet.git
+cd Poo-My-Toilet
 npm install
 
 # Apply all D1 migrations locally
